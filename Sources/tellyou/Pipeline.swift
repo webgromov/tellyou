@@ -757,6 +757,7 @@ final class Pipeline {
     func stopAll(by who: String) {
         let wasTalking = wake.isTalkOpen
         launcherOpen = false
+        launcherSeen = false
         wake.endTalk()
         if isDriving {
             stopDriving(by: who)
@@ -922,9 +923,9 @@ final class Pipeline {
                     guard agreed else { stopDriving(by: "the user's no"); return }
                 }
                 typedWithYes = false
-                if pressed.key == 49, modifiers == .maskCommand { launcherOpen = true }
+                if pressed.key == 49, modifiers == .maskCommand { launcherOpen = true; launcherSeen = false }
                 // Esc may or may not have closed it: only a Return, or the user's next request, ends it.
-                if isReturn { launcherOpen = false }
+                if isReturn { launcherOpen = false; launcherSeen = false }
                 // A key changes the screen: what was marked before it is no longer there.
                 withAnimation(.easeOut(duration: 0.25)) { overlay.model.shapes = [] }
                 Keyboard.press(String(step.dropFirst(4)))
