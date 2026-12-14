@@ -29,7 +29,7 @@ final class Job: ObservableObject, Identifiable {
 final class JobCenter: ObservableObject {
     static let shared = JobCenter()
     @Published var jobs: [Job] = []
-    var apiKey = ""
+    var apiKey: String { LLM.current.isClaude ? LLM.current.key : "" }
     var composio: Composio?
     /// A job came back: done, failed, or waiting for the user.
     var onReturn: (Job) -> Void = { _ in }
@@ -39,6 +39,11 @@ final class JobCenter: ObservableObject {
 
     /// Starts a job, or tells a job with that name what else to do.
     func hand(name: String, task: String) {
+        // A background job needs the web and the user's apps, and those are Claude's tools.
+        guard LLM.current.isClaude else {
+            log("job \(name) not started: background jobs need Claude")
+            return
+        }
         if let job = jobs.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
             job.runner?.cancel()
             job.messages.append(["role": "user", "content": task])

@@ -7,8 +7,10 @@ struct Exchange {
 }
 
 struct ClaudeClient {
-    let apiKey: String
-    let refuselessApiKey: String?
+    /// The Anthropic key as it is now: it can be changed in the settings while the app runs.
+    var apiKey: String { LLM.current.isClaude ? LLM.current.key : "" }
+    /// Which Claude answers: the one chosen in the settings, Opus unless one is.
+    private var claudeModel: String { LLM.current.model.isEmpty ? "claude-opus-5-5" : LLM.current.model }
     /// The user's apps through Composio, when a key for it is in the config.
     var composio: Composio?
 
@@ -350,6 +352,11 @@ struct ClaudeClient {
 
     /// Looks at the screen after the user did something and decides how the companion reacts.
     func observe(context: String, screenshot: Screenshot) async throws -> String {
+        if !LLM.current.isClaude {
+            return try await LLM.current.ask(
+                system: Self.observerPrompt, jpeg: screenshot.jpeg,
+                text: "Screenshot size: \(screenshot.width)x\(screenshot.height) pixels.\n\(context)", timeout: 30)
+        }
         let body: [String: Any] = [
             // The observer runs after every action, so it has to answer in a second or two.
             "model": "claude-haiku-5-5",
@@ -391,28 +398,7 @@ struct ClaudeClient {
 
         \(list)
         """
-        let body: [String: Any] = [
-            "model": "claude-opus-5-5",
-            "max_tokens": 4000,
-            "output_config": ["effort": "low"],
-            "messages": [["role": "user", "content": [
-                ["type": "image", "source": [
-                    "type": "base64", "media_type": "image/jpeg", "data": screenshot.jpeg.base64EncodedString(),
-                ]],
-                ["type": "text", "text": prompt],
-            ]]],
-        ]
-        var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 60
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, _) = try await URLSession.shared.data(for: request)
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let text = (json?["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined()
+        let text = try await LLM.current.ask(jpeg: screenshot.jpeg, text: prompt, timeout: 60)
 
         var result: [Int: [CGFloat]] = [:]
         for match in text.matches(of: #/(\d+):[ \t]*([\d, \t]+)/#) {
@@ -478,21 +464,17 @@ struct ClaudeClient {
 
         var request: URLRequest
         let body: [String: Any]
-        if let refuselessApiKey {
-            // OpenAI-compatible chat completions.
-            messages.insert(["role": "system", "content": Self.systemPrompt], at: 0)
+        if !LLM.current.isClaude {
+            // Another model, hosted or on this Mac: OpenAI-style chat, the picture and the words.
+            // It gets no tools: the web, the user's apps and the terminal are Claude's only.
+            messages.insert(["role": "system", "content": Self.systemPrompt + Self.remembered + Self.manner], at: 0)
             messages.append(["role": "user", "content": [
                 ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(image)"]],
                 ["type": "text", "text": prompt],
             ]])
-            body = [
-                "model": "deepseek-v4.1-flash-fast",
-                "reasoning_effort": "off",
-                "stream": true,
-                "messages": messages,
-            ]
-            request = URLRequest(url: URL(string: "https://api.refuseless.com/v1/chat/completions")!)
-            request.setValue("Bearer \(refuselessApiKey)", forHTTPHeaderField: "Authorization")
+            let chat = (try? LLM.current.chat(messages: messages)) ?? URLRequest(url: URL(string: "http://localhost")!)
+            request = chat
+            body = (try? JSONSerialization.jsonObject(with: chat.httpBody ?? Data())) as? [String: Any] ?? [:]
         } else {
             messages.append(["role": "user", "content": [
                 ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": image]],
@@ -508,7 +490,7 @@ struct ClaudeClient {
             tools.append(Shell.tool)
             tools += connections.map { ["type": "mcp_toolset", "mcp_server_name": Connections.identifier(for: $0.name)] }
             var claudeBody: [String: Any] = [
-                "model": "claude-opus-5-5",
+                "model": claudeModel,
                 "max_tokens": 16000,
                 "output_config": ["effort": deep ? "medium" : "low"],
                 // The reasoning comes back as a short summary that can be shown.

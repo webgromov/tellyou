@@ -444,6 +444,7 @@ private struct SettingsView: View {
                 BarButton(icon: "bubble.left.fill", hint: "Спросить", isOn: model.tab == "home") { show("home") }
                 BarButton(icon: "brain", hint: "Память", isOn: model.tab == "memory") { show("memory") }
                 BarButton(icon: "puzzlepiece.extension.fill", hint: "Подключения", isOn: model.tab == "connections") { show("connections") }
+                BarButton(icon: "cpu", hint: "Модель", isOn: model.tab == "model") { show("model") }
                 BarButton(icon: "slider.horizontal.3", hint: "Настройки", isOn: model.tab == "setup") { show("setup") }
                 Spacer(minLength: 0)
                 if model.status != nil {
@@ -469,6 +470,7 @@ private struct SettingsView: View {
                 switch model.tab {
                 case "memory": MemoryPage(model: model)
                 case "connections": ConnectionsPage(model: model)
+                case "model": ModelPage(model: model)
                 case "setup": SetupPage(permissions: permissions, model: model)
                 default: HomePage(permissions: permissions, model: model)
                 }
@@ -850,6 +852,206 @@ private struct SetupPage: View {
             Spacer()
             if !granted { Button("Выдать", action: request).buttonStyle(ChipStyle(isOn: true)) }
         }
+    }
+}
+
+/// Which model answers: the provider, its key, the model, and for Ollama a download by name.
+private struct ModelPage: View {
+    @ObservedObject var model: NotchModel
+    @State private var draft = LLM.current
+    /// A new key as it is typed. Left empty, the saved one stays.
+    @State private var key = ""
+    @State private var names: [String] = []
+    @State private var query = ""
+    @State private var note: String?
+    @State private var isBad = false
+    @State private var isLoading = false
+    @State private var pullName = ""
+    @State private var pullShare: Double?
+    @State private var pullStatus: String?
+    @State private var ollamaRuns = true
+
+    private var provider: LLM.Provider { LLM.providers.first { $0.id == draft.provider } ?? LLM.providers[0] }
+    private var hasKey: Bool { !LLM.key(for: draft.provider).isEmpty }
+    private var shown: [String] {
+        query.isEmpty ? names : names.filter { $0.localizedCaseInsensitiveContains(query) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Модель").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
+                .frame(height: 28).padding(.leading, 4)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(LLM.providers) { one in
+                    Button(one.title) { choose(one) }.buttonStyle(ChipStyle(isOn: one.id == draft.provider))
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                if provider.id == "custom" { field("Адрес API, https://…/v1", text: $draft.base) }
+                if provider.needsKey || provider.id == "custom" {
+                    SecureField(hasKey ? "Ключ сохранён. Новый - сюда" : "API-ключ", text: $key)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13))
+                        .padding(.horizontal, 12)
+                        .frame(height: 34)
+                        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    if !provider.keysPage.isEmpty {
+                        Text("Ключ делают на \(provider.keysPage). Он лежит только в ~/.config/tellyou/config.json.")
+                            .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if provider.id == "ollama" { ollama }
+                HStack(spacing: 6) {
+                    field(names.isEmpty ? "Название модели" : "Найти модель", text: names.isEmpty ? $draft.model : $query)
+                    Button(isLoading ? "Ищу…" : "Список") { Task { await load() } }.buttonStyle(ChipStyle()).disabled(isLoading)
+                }
+                if !names.isEmpty {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(shown.prefix(200), id: \.self) { name in
+                                Button { draft.model = name } label: {
+                                    HStack {
+                                        Text(name).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
+                                        Spacer(minLength: 0)
+                                        if name == draft.model {
+                                            Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(accent)
+                                        }
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 28)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.never)
+                    .frame(height: min(CGFloat(shown.count) * 28, 140))
+                    .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                if !draft.isClaude {
+                    Text("С этой моделью tellyou видит экран, отвечает и ставит метки. Поиск в сети, приложения, терминал и фоновые задачи работают только с Claude.")
+                        .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(14)
+            .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            HStack(spacing: 8) {
+                Button("Применить", action: apply).buttonStyle(ChipStyle(isOn: true))
+                    .disabled(draft.model.isEmpty && !draft.isClaude).opacity(draft.model.isEmpty && !draft.isClaude ? 0.4 : 1)
+                Text(note ?? "Сейчас: \(LLM.current.title)\(LLM.current.model.isEmpty ? "" : " · " + LLM.current.model)")
+                    .font(.system(size: 11.5)).lineLimit(2)
+                    .foregroundStyle(isBad ? Color(red: 1, green: 0.62, blue: 0.55) : quiet)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 4)
+        }
+        .task { await load() }
+    }
+
+    private var ollama: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !ollamaRuns {
+                Text("Ollama не отвечает. Поставь её с ollama.com и запусти, потом нажми «Список».")
+                    .font(.system(size: 11.5)).foregroundStyle(Color(red: 1, green: 0.62, blue: 0.55))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 6) {
+                field("Скачать модель, например gemma3", text: $pullName)
+                Button(pullStatus == nil ? "Скачать" : "Качаю…", action: pull).buttonStyle(ChipStyle())
+                    .disabled(pullName.trimmingCharacters(in: .whitespaces).isEmpty || pullStatus != nil)
+            }
+            if let pullStatus {
+                HStack(spacing: 8) {
+                    if let pullShare {
+                        ProgressView(value: pullShare).tint(accent).frame(width: 120)
+                        Text("\(Int(pullShare * 100)) %").font(.system(size: 11)).monospacedDigit().foregroundStyle(quiet)
+                    }
+                    Text(pullStatus).font(.system(size: 11)).foregroundStyle(quiet).lineLimit(1)
+                }
+            }
+            Text("Нужна модель, которая видит картинки: иначе экран она не разберёт.")
+                .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func choose(_ one: LLM.Provider) {
+        guard one.id != draft.provider else { return }
+        let saved = LLM.current
+        draft = one.id == saved.provider ? saved : LLM(provider: one.id, key: LLM.key(for: one.id), model: "", base: one.id == "custom" ? saved.base : "")
+        key = ""
+        names = []
+        query = ""
+        note = nil
+        isBad = false
+        Task { await load() }
+    }
+
+    /// The draft with the key that will really be used: the typed one, or the saved one.
+    private var candidate: LLM {
+        var llm = draft
+        llm.key = key.isEmpty ? LLM.key(for: draft.provider) : key
+        return llm
+    }
+
+    private func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        if draft.provider == "ollama" { ollamaRuns = await Ollama.isRunning() }
+        do {
+            names = try await candidate.models()
+            if note != nil, isBad { note = nil; isBad = false }
+        } catch {
+            names = []
+            // Without a key there is nothing to list yet: that is not worth an error.
+            if provider.needsKey, candidate.key.isEmpty { return }
+            note = "Список не получен: \(error.localizedDescription)"
+            isBad = true
+        }
+    }
+
+    private func pull() {
+        let name = pullName.trimmingCharacters(in: .whitespaces)
+        pullStatus = "начинаю"
+        pullShare = nil
+        Task { @MainActor in
+            do {
+                try await Ollama.pull(name) { share, status in
+                    pullShare = share
+                    pullStatus = status
+                }
+                draft.model = name
+                pullName = ""
+                note = "\(name) скачана"
+                isBad = false
+            } catch {
+                note = "Не скачалась: \(error.localizedDescription)"
+                isBad = true
+            }
+            pullStatus = nil
+            await load()
+        }
+    }
+
+    private func apply() {
+        do {
+            try LLM.save(candidate)
+            key = ""
+            note = "Сохранено. Отвечает \(LLM.current.title)\(LLM.current.model.isEmpty ? "" : " · " + LLM.current.model)"
+            isBad = false
+        } catch {
+            note = "Не сохранилось: \(error.localizedDescription)"
+            isBad = true
+        }
+    }
+
+    private func field(_ prompt: String, text: Binding<String>) -> some View {
+        TextField(prompt, text: text)
+            .textFieldStyle(.plain)
+            .font(.system(size: 13))
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 

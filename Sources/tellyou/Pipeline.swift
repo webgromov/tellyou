@@ -54,7 +54,7 @@ final class Pipeline {
         stt = InworldSTT(apiKey: config.inworldApiKey)
         speaker = InworldSpeaker(apiKey: config.inworldApiKey, voiceId: config.voiceId)
         if let voice = config.gopnikVoiceId { speaker.gopnikVoiceId = voice }
-        var client = ClaudeClient(apiKey: config.anthropicApiKey, refuselessApiKey: nil)
+        var client = ClaudeClient()
         if let key = config.composioApiKey, !key.isEmpty {
             let composio = Composio(apiKey: key)
             client.composio = composio
@@ -63,7 +63,6 @@ final class Pipeline {
         }
         claude = client
         showsCaptions = config.captions ?? true
-        JobCenter.shared.apiKey = config.anthropicApiKey
         JobCenter.shared.composio = apps
         JobCenter.shared.onReturn = { [weak self] job in self?.jobReturned(job) }
 
@@ -488,7 +487,7 @@ final class Pipeline {
         // also while it is still saying what it will do.
         if answer.wantsDrive, !tookOver { isDriving = true }
         let toLocate = answer.marks.filter { $0.kind != "CARD" }
-        if claude.refuselessApiKey != nil && !toLocate.isEmpty { locate(toLocate, screenshot: screenshot) }
+        if !LLM.current.isClaude && !toLocate.isEmpty { locate(toLocate, screenshot: screenshot) }
 
         // It touches the computer only in a reply that says so. It acts while it is still
         // saying what it does, and looks at the result while the phrase plays out.
@@ -612,7 +611,7 @@ final class Pipeline {
             if mark.kind != "CARD" { log(String(format: "mark \"%@\" at %.1f s of a %.1f s phrase", mark.label ?? mark.kind, Double(start) / Double(count) * seconds, seconds)) }
             if mark.kind == "CARD" {
                 continue
-            } else if claude.refuselessApiKey == nil {
+            } else if LLM.current.isClaude {
                 draw(mark, numbers: mark.numbers, at: due, screenshot: screenshot)
             } else {
                 // DeepSeek talks, Claude finds the exact place: wait for Claude's coordinates.

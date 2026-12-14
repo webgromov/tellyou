@@ -232,7 +232,8 @@ final class WakeListener {
     /// The companion's voice is to be played through `voicePlayer`.
     private(set) var sharesVoice = false
 
-    /// Whether the sound comes out of the Mac's own speakers, where the microphone hears it.
+    /// Whether the sound may come out where the microphone hears it. Only a Bluetooth output
+    /// counts as headphones: a display, a USB or an unknown output is taken for speakers.
     static func playsThroughSpeakers() -> Bool {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)
@@ -242,7 +243,7 @@ final class WakeListener {
         var kind = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyTransportType, mScope: kAudioObjectPropertyScopeGlobal,
                                               mElement: kAudioObjectPropertyElementMain)
         AudioObjectGetPropertyData(device, &kind, 0, nil, &transportSize, &transport)
-        return transport == kAudioDeviceTransportTypeBuiltIn
+        return transport != kAudioDeviceTransportTypeBluetooth && transport != kAudioDeviceTransportTypeBluetoothLE
     }
 
     private func begin() {
@@ -421,6 +422,7 @@ final class WakeListener {
             commandStart = max(0, pcm.count - back) / 2 * 2
             voiced = 0
             runLoud = 0
+            runLast = .distantPast
         }
     }
 
@@ -500,7 +502,7 @@ final class WakeListener {
             log("wake: the talk stays open for \(Int(Self.dialogSeconds)) s")
             dialogUntil = Date().addingTimeInterval(Self.dialogSeconds)
             startCounts = true
-            lock.withLock { runLoud = 0 }
+            lock.withLock { runLoud = 0; runLast = .distantPast }
             restart()
         }
         wasBusy = busy
@@ -512,7 +514,8 @@ final class WakeListener {
             let (began, loudFor, last, held) = lock.withLock { (runStart, runLoud, runLast, captureStart != nil) }
             if isTalkOpen, !busy, !isChecking, !held, Date() > deafUntil, loudFor >= 0.35, Date().timeIntervalSince(last) < 0.5 {
                 log("wake: a voice without the name, the talk is on")
-                woken(by: "a voice", nameEnd: 0, since: began, back: 0.5, command: true)
+                // Never further back than three seconds: only the phrase itself is sent.
+                woken(by: "a voice", nameEnd: 0, since: max(began, Date().addingTimeInterval(-3)), back: 0.5, command: true)
                 return
             }
             // A long transcript is slow to search and never needed: start over in a pause.

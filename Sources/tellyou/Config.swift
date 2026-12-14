@@ -1,11 +1,10 @@
 import Foundation
 
 struct Config: Decodable {
-    let anthropicApiKey: String
+    /// Needed while Claude answers; another model is chosen in the settings (see `LLM`).
+    let anthropicApiKey: String?
     let inworldApiKey: String
     let voiceId: String
-    /// When set, answers come from Refuseless (OpenAI-compatible) instead of Claude.
-    let refuselessApiKey: String?
     /// The words being spoken, shown at the bottom of the screen. On unless set to false.
     let captions: Bool?
     /// The Inworld voice of the "Кубик в Кубе" style. A deep stock voice unless set.
