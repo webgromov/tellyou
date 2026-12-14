@@ -218,5 +218,17 @@
  "Or say “tellyou, …” with your hands off the keyboard": "또는 키보드에서 손을 떼고 “tellyou, …”라고 부르세요",
  "Or press ⌃ twice and type": "또는 ⌃를 두 번 누르고 입력하세요",
  "esc stops it at any moment": "esc로 언제든 멈출 수 있어요",
- "General": "일반"
+ "General": "일반",
+ "Version %@": "버전 %@",
+ "Looking for a new version…": "새 버전을 확인하는 중…",
+ "Version %@ is the latest": "버전 %@이(가) 최신 버전이에요",
+ "Version %@ is out": "버전 %@이(가) 나왔어요",
+ "Installing %@…": "%@ 설치 중…",
+ "Update failed: %@": "업데이트 실패: %@",
+ "Get updates automatically": "업데이트 자동으로 받기",
+ "Install": "설치",
+ "Check now": "지금 확인",
+ "the download does not match the release": "다운로드한 파일이 릴리스와 일치하지 않아요",
+ "the archive could not be opened": "아카이브를 열지 못했어요",
+ "the download is not a valid tellyou": "다운로드한 파일이 올바른 tellyou가 아니에요"
 }

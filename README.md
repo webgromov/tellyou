@@ -28,6 +28,7 @@ You choose every part of it: the model that answers, the service that hears you 
 - [🚀 Quick start](#-quick-start)
 - [🎛 Make it yours](#-make-it-yours)
 - [🎙 Using it](#-using-it)
+- [🔄 Updates](#-updates)
 - [🌍 Languages](#-languages)
 - [🔒 What leaves your Mac](#-what-leaves-your-mac)
 - [🛡 Safety](#-safety)
@@ -162,6 +163,15 @@ Each voice has a stock choice per language and can be replaced with any voice of
 
 While it drives the computer the cursor turns into a small computer in a ring. Moving the mouse yourself takes control back.
 
+## 🔄 Updates
+
+tellyou follows the [releases](https://github.com/webgromov/tellyou/releases) of this repository.
+
+- **Get updates automatically** (Settings, General; on by default) - it looks for a new release a little after launch and four times a day, downloads it, checks it against the checksum GitHub publishes, puts it in place and starts again. It waits for a quiet moment: never in the middle of an answer, a talk or a background job.
+- **Check now** - the same by hand. With the switch off nothing is installed until you press **Install**.
+
+An update is only taken if it is the same app, a higher version and intact. The builds are not signed with an Apple Developer ID yet, so see [Limitations](#-limitations).
+
 ## 🌍 Languages
 
 English first, plus 14 more: Spanish, German, French, Portuguese, Italian, Dutch, Polish, Turkish, Ukrainian, Russian, Japanese, Korean, Chinese and Hindi.
@@ -176,6 +186,8 @@ Translations live in [`Languages/`](Languages): one JSON file per language, keye
 - **To the speech service you chose** - the audio of your question and the text of the answer. With "This Mac" for hearing and voice, speech is handled by macOS.
 - **To Composio and your MCP servers** - only when the model uses a connected app.
 - **Nowhere** - listening for the name is done by the on-device speech recogniser. A few seconds of audio go to your speech service only to confirm a name that sounded close.
+
+- **To GitHub** - a request for the latest release of this repository, a little after launch and four times a day, unless you turn automatic updates off. It carries nothing about you.
 
 Keys live in `~/.config/tellyou/config.json` with mode 600. There is no telemetry and no tellyou server.
 
@@ -238,6 +250,7 @@ hotkey or name -> speech to text + screenshot -> model (streamed) -> text to spe
 - The name "tellyou" is listened for by an English recogniser, whatever language you speak after it.
 - The on-device speech options are less accurate and less natural than a cloud service.
 - Built and tested on one machine, mostly in DaVinci Resolve. No automated tests, no signed releases: the build is signed ad hoc.
+- A release downloaded in a browser is not notarised by Apple, so macOS will ask you to allow it the first time. Updates the app installs itself do not go through that.
 - It works in a loop of screenshot, answer, action. It is not a live video agent and will not be as fast as one.
 
 ## 🗺 Roadmap

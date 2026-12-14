@@ -218,5 +218,17 @@
  "Or say “tellyou, …” with your hands off the keyboard": "Або скажи «tellyou, …», не торкаючись клавіатури",
  "Or press ⌃ twice and type": "Або натисни ⌃ двічі й пиши",
  "esc stops it at any moment": "esc зупиняє його будь-якої миті",
- "General": "Загальні"
+ "General": "Загальні",
+ "Version %@": "Версія %@",
+ "Looking for a new version…": "Шукаю нову версію…",
+ "Version %@ is the latest": "Версія %@ - найновіша",
+ "Version %@ is out": "Вийшла версія %@",
+ "Installing %@…": "Встановлюю %@…",
+ "Update failed: %@": "Не вдалося оновити: %@",
+ "Get updates automatically": "Отримувати оновлення автоматично",
+ "Install": "Встановити",
+ "Check now": "Перевірити зараз",
+ "the download does not match the release": "завантажений файл не збігається з випуском",
+ "the archive could not be opened": "не вдалося відкрити архів",
+ "the download is not a valid tellyou": "завантажений файл не є справжнім tellyou"
 }

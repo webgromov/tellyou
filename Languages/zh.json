@@ -218,5 +218,17 @@
  "Or say “tellyou, …” with your hands off the keyboard": "或者双手离开键盘，说「tellyou，…」",
  "Or press ⌃ twice and type": "或者按两下 ⌃ 后输入",
  "esc stops it at any moment": "按 esc 可随时停止",
- "General": "通用"
+ "General": "通用",
+ "Version %@": "版本 %@",
+ "Looking for a new version…": "正在查找新版本…",
+ "Version %@ is the latest": "版本 %@ 已是最新",
+ "Version %@ is out": "版本 %@ 已推出",
+ "Installing %@…": "正在安装 %@…",
+ "Update failed: %@": "更新失败：%@",
+ "Get updates automatically": "自动获取更新",
+ "Install": "安装",
+ "Check now": "立即检查",
+ "the download does not match the release": "下载的文件与发布版本不符",
+ "the archive could not be opened": "无法打开归档",
+ "the download is not a valid tellyou": "下载的文件不是有效的 tellyou"
 }

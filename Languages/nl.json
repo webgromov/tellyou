@@ -218,5 +218,17 @@
  "Or say “tellyou, …” with your hands off the keyboard": "Of zeg “tellyou, …” met je handen van het toetsenbord",
  "Or press ⌃ twice and type": "Of druk twee keer op ⌃ en typ",
  "esc stops it at any moment": "esc stopt het op elk moment",
- "General": "Algemeen"
+ "General": "Algemeen",
+ "Version %@": "Versie %@",
+ "Looking for a new version…": "Zoeken naar een nieuwe versie…",
+ "Version %@ is the latest": "Versie %@ is de nieuwste",
+ "Version %@ is out": "Versie %@ is uit",
+ "Installing %@…": "%@ installeren…",
+ "Update failed: %@": "Update mislukt: %@",
+ "Get updates automatically": "Ontvang updates automatisch",
+ "Install": "Installeer",
+ "Check now": "Zoek nu",
+ "the download does not match the release": "de download komt niet overeen met de release",
+ "the archive could not be opened": "het archief kon niet worden geopend",
+ "the download is not a valid tellyou": "de download is geen geldige tellyou"
 }

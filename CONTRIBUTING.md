@@ -25,6 +25,16 @@ Launch it through `open`, not by running the binary: macOS ties the granted perm
 - Interface text is written in English in the code, wrapped in `t("...")`. Add the new key to `Languages/en.json`; other languages fall back to English until translated.
 - Never commit keys. They live in `~/.config/tellyou/config.json`, outside the repository.
 
+## Releasing
+
+For maintainers. The in-app updater takes the file `tellyou.zip` from the latest GitHub release, and the release tag is the version.
+
+```bash
+./release.sh 1.2.0
+```
+
+It sets the version, builds the app, packs `build/tellyou.zip` and prints the two commands that publish it. To try an update before it is public, serve a release description yourself and start the app with `TELLYOU_UPDATE_FEED` pointing at it.
+
 ## License
 
 By contributing you agree that your contribution is licensed under the [Apache License 2.0](LICENSE).

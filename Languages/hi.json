@@ -218,5 +218,17 @@
  "Or say “tellyou, …” with your hands off the keyboard": "या कीबोर्ड को छुए बिना “tellyou, …” कहो",
  "Or press ⌃ twice and type": "या ⌃ दो बार दबाओ और टाइप करो",
  "esc stops it at any moment": "esc इसे किसी भी पल रोक देता है",
- "General": "सामान्य"
+ "General": "सामान्य",
+ "Version %@": "वर्ज़न %@",
+ "Looking for a new version…": "नया वर्ज़न ढूँढ रहा हूँ…",
+ "Version %@ is the latest": "वर्ज़न %@ सबसे नया है",
+ "Version %@ is out": "वर्ज़न %@ आ गया है",
+ "Installing %@…": "%@ इंस्टॉल कर रहा हूँ…",
+ "Update failed: %@": "अपडेट नहीं हुआ: %@",
+ "Get updates automatically": "अपडेट अपने आप पाओ",
+ "Install": "इंस्टॉल करो",
+ "Check now": "अभी जाँचो",
+ "the download does not match the release": "डाउनलोड रिलीज़ से मेल नहीं खाता",
+ "the archive could not be opened": "आर्काइव नहीं खुल सका",
+ "the download is not a valid tellyou": "डाउनलोड सही tellyou नहीं है"
 }

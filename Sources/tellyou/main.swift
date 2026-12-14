@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let welcome = Welcome()
     private let hotkey = Hotkey()
     private var pipeline: Pipeline?
+    private var isIdle = true
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -30,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.model.onStop = { [weak self] in self?.pipeline?.stopAll(by: "the stop button") }
         settings.model.onNewSession = { [weak self] in self?.pipeline?.newSession() }
         pipeline?.onPhase = { [weak self] phase in
+            self?.isIdle = phase == .idle
             let status: String?
             switch phase {
             case .listening: status = t("Listening…")
@@ -72,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let environment = ProcessInfo.processInfo.environment
         let isFirstRun = !UserDefaults.standard.bool(forKey: "onboarded") || environment["TELLYOU_WELCOME"] != nil
         // A launch for a test goes straight to work, without the opening.
-        let isTest = environment.keys.contains { $0.hasPrefix("TELLYOU_") && $0 != "TELLYOU_WELCOME" && $0 != "TELLYOU_WAKELOG" }
+        let isTest = environment.keys.contains { $0.hasPrefix("TELLYOU_") && !["TELLYOU_WELCOME", "TELLYOU_WAKELOG", "TELLYOU_UPDATE_FEED"].contains($0) }
         if !isTest {
             welcome.show(setup: isFirstRun, permissions: permissions) { [weak self] openPanel in
                 if openPanel || self?.settings.permissions.allGranted == false { self?.settings.open() }
@@ -150,6 +152,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+
+        Updater.shared.isBusy = { [weak self] in
+            guard let self else { return false }
+            return !self.isIdle || self.pipeline?.isDriving == true || self.pipeline?.isTalkOpen == true || JobCenter.shared.isWorking
+        }
+        if !isTest { Updater.shared.start() }
 
         startHotkeyWhenAllowed()
     }

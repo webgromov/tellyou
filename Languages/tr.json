@@ -218,5 +218,17 @@
  "Or say “tellyou, …” with your hands off the keyboard": "Ya da klavyeye dokunmadan “tellyou, …” de",
  "Or press ⌃ twice and type": "Ya da ⌃ tuşuna iki kez bas ve yaz",
  "esc stops it at any moment": "esc onu her an durdurur",
- "General": "Genel"
+ "General": "Genel",
+ "Version %@": "Sürüm %@",
+ "Looking for a new version…": "Yeni sürüm aranıyor…",
+ "Version %@ is the latest": "Sürüm %@ en güncel sürüm",
+ "Version %@ is out": "Sürüm %@ çıktı",
+ "Installing %@…": "%@ yükleniyor…",
+ "Update failed: %@": "Güncellenemedi: %@",
+ "Get updates automatically": "Güncellemeleri otomatik al",
+ "Install": "Yükle",
+ "Check now": "Şimdi denetle",
+ "the download does not match the release": "indirilen dosya yayımlanan sürümle eşleşmiyor",
+ "the archive could not be opened": "arşiv açılamadı",
+ "the download is not a valid tellyou": "indirilen dosya geçerli bir tellyou değil"
 }

@@ -85,7 +85,7 @@ final class NotchPanel {
     private var suggestionsToken = 0
     /// Opened by us, not by hovering: stays until the mouse has visited it once.
     private var isHeldOpen = false
-    private let windowSize = CGSize(width: 520, height: 700)
+    private let windowSize = CGSize(width: 520, height: 800)
     var onClear: () -> Void {
         get { model.onClear }
         set { model.onClear = newValue }
@@ -527,7 +527,7 @@ private struct SettingsView: View {
 }
 
 /// Starts a fresh copy of the app and closes this one: for settings read once at launch.
-private func relaunchApp() {
+func relaunchApp() {
     let task = Process()
     task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
     task.arguments = ["-n", Bundle.main.bundlePath]
@@ -789,6 +789,25 @@ private struct SetupPage: View {
     @AppStorage("talkSeconds") private var talkSeconds = 120.0
     @AppStorage("napMinutes") private var napMinutes = 15.0
     @AppStorage("language") private var language = Lang.code
+    @AppStorage("autoUpdate") private var autoUpdate = true
+    @ObservedObject private var updater = Updater.shared
+
+    private var isUpdating: Bool {
+        if case .installing = updater.state { return true }
+        return updater.state == .checking
+    }
+
+    /// The version in use, or what the last look for a new one found.
+    private var updateLine: String {
+        switch updater.state {
+        case .idle: return t("Version %@", Updater.current)
+        case .checking: return t("Looking for a new version…")
+        case .latest: return t("Version %@ is the latest", Updater.current)
+        case .available(let version): return t("Version %@ is out", version)
+        case .installing(let version): return t("Installing %@…", version)
+        case .failed(let why): return t("Update failed: %@", why)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -844,6 +863,17 @@ private struct SetupPage: View {
                 line
                 row(t("Release the microphone when idle")) {
                     Dropdown(seconds: $napMinutes, options: [(5, t("5 min")), (15, t("15 min")), (60, t("1 h")), (0, t("Never"))])
+                }
+                line
+                row(t("Get updates automatically")) { Switch(title: t("Get updates automatically"), isOn: $autoUpdate) }
+                line
+                row(updateLine) {
+                    if case .available = updater.state {
+                        Button(t("Install")) { Task { await updater.install() } }.buttonStyle(ChipStyle(isOn: true))
+                    } else {
+                        Button(t("Check now")) { Task { await updater.check() } }.buttonStyle(ChipStyle())
+                            .disabled(isUpdating).opacity(isUpdating ? 0.4 : 1)
+                    }
                 }
                 line
                 row(t("Welcome tour")) { Button(t("Show")) { model.onWelcome() }.buttonStyle(ChipStyle()) }

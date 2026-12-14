@@ -218,5 +218,17 @@
  "Or say “tellyou, …” with your hands off the keyboard": "または、キーボードに触れずに「tellyou、…」と言う",
  "Or press ⌃ twice and type": "または、⌃を2回押して入力",
  "esc stops it at any moment": "escでいつでも止められます",
- "General": "一般"
+ "General": "一般",
+ "Version %@": "バージョン %@",
+ "Looking for a new version…": "新しいバージョンを確認中…",
+ "Version %@ is the latest": "バージョン %@ は最新です",
+ "Version %@ is out": "バージョン %@ が出ました",
+ "Installing %@…": "%@をインストール中…",
+ "Update failed: %@": "アップデートに失敗しました: %@",
+ "Get updates automatically": "アップデートを自動で受け取る",
+ "Install": "インストール",
+ "Check now": "今すぐ確認",
+ "the download does not match the release": "ダウンロードしたファイルがリリースと一致しません",
+ "the archive could not be opened": "アーカイブを開けませんでした",
+ "the download is not a valid tellyou": "ダウンロードしたファイルは正しいtellyouではありません"
 }

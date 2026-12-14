@@ -217,5 +217,17 @@
  "General": "General",
  "Answers": "Answers",
  "Hearing": "Hearing",
- "Apps": "Apps"
+ "Apps": "Apps",
+ "Version %@": "Version %@",
+ "Looking for a new version…": "Looking for a new version…",
+ "Version %@ is the latest": "Version %@ is the latest",
+ "Version %@ is out": "Version %@ is out",
+ "Installing %@…": "Installing %@…",
+ "Update failed: %@": "Update failed: %@",
+ "Get updates automatically": "Get updates automatically",
+ "Install": "Install",
+ "Check now": "Check now",
+ "the download does not match the release": "the download does not match the release",
+ "the archive could not be opened": "the archive could not be opened",
+ "the download is not a valid tellyou": "the download is not a valid tellyou"
 }

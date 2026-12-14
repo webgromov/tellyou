@@ -218,5 +218,17 @@
  "Or say “tellyou, …” with your hands off the keyboard": "Oppure di' “tellyou, …” senza toccare la tastiera",
  "Or press ⌃ twice and type": "Oppure premi ⌃ due volte e scrivi",
  "esc stops it at any moment": "esc lo ferma in qualsiasi momento",
- "General": "Generali"
+ "General": "Generali",
+ "Version %@": "Versione %@",
+ "Looking for a new version…": "Cerco una nuova versione…",
+ "Version %@ is the latest": "La versione %@ è la più recente",
+ "Version %@ is out": "È disponibile la versione %@",
+ "Installing %@…": "Installo %@…",
+ "Update failed: %@": "Aggiornamento non riuscito: %@",
+ "Get updates automatically": "Ricevi gli aggiornamenti automaticamente",
+ "Install": "Installa",
+ "Check now": "Cerca ora",
+ "the download does not match the release": "il download non corrisponde alla versione pubblicata",
+ "the archive could not be opened": "impossibile aprire l'archivio",
+ "the download is not a valid tellyou": "il download non è un tellyou valido"
 }
