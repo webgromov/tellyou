@@ -119,6 +119,17 @@ enum Shell {
                 if isPrivate(value, readsContents: !listers.contains(first)) { return .ask }
             }
             let named = flags.filter { !$0.hasPrefix("-") }
+            // Long options can be shortened ("--rec" is "--recursive"), so for the commands
+            // with dangerous ones only the exact names known to be harmless pass.
+            if ["grep", "egrep", "fgrep", "diff", "file", "tree", "git", "uniq"].contains(first) {
+                let known: Set<String> = ["--oneline", "--all", "--graph", "--decorate", "--stat", "--short", "--name-only", "--name-status",
+                                          "--abbrev-ref", "--show-toplevel", "--list", "--show-current", "--tags", "--no-merges", "--count",
+                                          "--ignore-case", "--line-number", "--invert-match", "--brief", "--mime-type"]
+                let valued = ["--since=", "--until=", "--author=", "--max-count=", "--format=", "--pretty=", "--grep="]
+                for word in flags where word.hasPrefix("--") {
+                    if !known.contains(word), !(first == "git" && valued.contains { word.hasPrefix($0) }) { return .ask }
+                }
+            }
             switch first {
             case "git":
                 // The verb comes first: no "-c" settings before it, nothing that runs a helper.

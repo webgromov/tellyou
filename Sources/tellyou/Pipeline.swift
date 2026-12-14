@@ -134,6 +134,7 @@ final class Pipeline {
         observeTask?.cancel()
         overlay.model.caption = nil
         tookOver = false
+        launcherOpen = false
         currentTask?.cancel()
         speech?.cancel()
         speaker.stop()
@@ -198,6 +199,7 @@ final class Pipeline {
         overlay.model.caption = nil
         isDriving = false
         tookOver = false
+        launcherOpen = false
         currentTask?.cancel()
         speech?.cancel()
         speaker.stop()
@@ -897,11 +899,14 @@ final class Pipeline {
                 Keyboard.type(text)
             } else {
                 let key = String(step.dropFirst(4)).lowercased()
-                let isReturn = ["return", "enter", "↩"].contains(where: key.contains)
+                // Judged by what will really be pressed, not by how the step is spelled.
+                let pressed = Keyboard.parse(key)
+                let modifiers = pressed.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
+                let isReturn = (pressed.key == 36 || pressed.key == 76) && modifiers.isEmpty
                 // In a terminal or a launcher any key can run or paste something: only the ones
                 // that move and erase go without a yes, and one Return after text the user agreed to.
-                let harmless = ["esc", "escape", "left", "right", "up", "down", "←", "→", "↑", "↓", "backspace", "delete", "⌫", "tab", "⇥"].contains(key)
-                    || ((key.contains("cmd") || key.contains("command") || key.contains("⌘")) && (key.contains("space") || key.contains("tab")))
+                let harmless = (modifiers.isEmpty && [53, 123, 124, 125, 126, 51, 48].contains(pressed.key ?? 0))
+                    || (modifiers == .maskCommand && [49, 48].contains(pressed.key ?? 0))
                 if !harmless, !(isReturn && typedWithYes), let place = Self.commandPlace(launcher: launcherOpen) {
                     var agreed = false
                     if place != "password" { agreed = await Approvals.shared.ask(key, why: "Нажать это в \(place)", title: "Нажать клавишу?", yes: "Нажать") }
@@ -909,8 +914,9 @@ final class Pipeline {
                     guard agreed else { stopDriving(by: "the user's no"); return }
                 }
                 typedWithYes = false
-                if key.contains("space"), key.contains("cmd") || key.contains("command") || key.contains("⌘") { launcherOpen = true }
-                if isReturn || key.hasPrefix("esc") { launcherOpen = false }
+                if pressed.key == 49, modifiers == .maskCommand { launcherOpen = true }
+                // Esc may or may not have closed it: only a Return, or the user's next request, ends it.
+                if isReturn { launcherOpen = false }
                 // A key changes the screen: what was marked before it is no longer there.
                 withAnimation(.easeOut(duration: 0.25)) { overlay.model.shapes = [] }
                 Keyboard.press(String(step.dropFirst(4)))
