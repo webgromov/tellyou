@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>local.tellyou</string>
+	<key>CFBundleName</key>
+	<string>tellyou</string>
+	<key>CFBundleExecutable</key>
+	<string>tellyou</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.2</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>tellyou ждёт своё имя: распознаёт речь на самом Mac, пока ты не скажешь «tellyou»</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>tellyou слушает тебя, пока зажат hotkey, и ждёт своё имя</string>
+</dict>
+</plist>
