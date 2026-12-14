@@ -287,8 +287,32 @@ struct ClaudeClient {
     /// What was saved in earlier sessions, appended to the system prompt.
     /// The style picked in the panel. "Кубик в Кубе" talks like their dubs: laid-back, ironic, uncensored.
     static var manner: String {
-        guard UserDefaults.standard.string(forKey: "style") == "gopnik" else { return "" }
-        return """
+        // The language picked in the settings is the one to answer in when the question leaves a doubt.
+        let language = """
+
+
+        The user's language, picked in the settings: \(Lang.english). Speak and write to them in it \
+        unless they clearly speak another one. Phrases in other languages in these instructions \
+        are examples: say what they mean in the user's language.
+        """
+        guard Voice.isUnfiltered else { return language }
+        guard Lang.code == "ru" else {
+            return language + """
+
+
+            Manner of speech (the user turned on uncensored speech in the settings, for \
+            themselves): in every reply talk like a relaxed, ironic friend who explains things \
+            without ever raising his voice: deadpan, sarcastic, a bit lazy, amused by how dumb or \
+            how clever a thing is. Swear the way such a friend does in \(Lang.english): hard, \
+            uncensored profanity of that language in every sentence, as verbs, nouns and fillers, \
+            woven into the phrase as part of the joke and not shouted, with native slang and funny \
+            names for things next to their real ones. Never mild stand-ins, never asterisks. \
+            The swearing is aimed at things, software and situations, never at the user as an \
+            insult and never at any group of people. Everything else stays as accurate, short and \
+            useful as without the style: the manner changes how it sounds, not what is true.
+            """
+        }
+        return language + """
 
 
         Manner of speech (the user picked the style "Кубик в Кубе" in the settings, for \
@@ -355,11 +379,12 @@ struct ClaudeClient {
         if !LLM.current.isClaude {
             return try await LLM.current.ask(
                 system: Self.observerPrompt, jpeg: screenshot.jpeg,
-                text: "Screenshot size: \(screenshot.width)x\(screenshot.height) pixels.\n\(context)", timeout: 30)
+                text: "Screenshot size: \(screenshot.width)x\(screenshot.height) pixels.\n\(context)", timeout: 30,
+                model: LLM.fastModel)
         }
         let body: [String: Any] = [
             // The observer runs after every action, so it has to answer in a second or two.
-            "model": "claude-haiku-5-5",
+            "model": LLM.fastModel,
             "max_tokens": 2000,
             "output_config": ["effort": "low"],
             "system": Self.observerPrompt,
@@ -492,7 +517,8 @@ struct ClaudeClient {
             var claudeBody: [String: Any] = [
                 "model": claudeModel,
                 "max_tokens": 16000,
-                "output_config": ["effort": deep ? "medium" : "low"],
+                // Acting on the computer takes more thought than answering: never less than medium.
+                "output_config": ["effort": deep && LLM.effort == "low" ? "medium" : LLM.effort],
                 // The reasoning comes back as a short summary that can be shown.
                 "thinking": ["type": "adaptive", "display": "summarized"],
                 // It can look things up instead of guessing how an app works.

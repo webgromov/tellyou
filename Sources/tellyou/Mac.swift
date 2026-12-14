@@ -16,11 +16,11 @@ enum Mac {
         let what = parts[1]
         if parts[0] == "url" {
             // Only a site's front page opens at once: a path, a query or a long name can carry data out.
-            guard let url = URLComponents(string: what), let host = url.host else { return "Открыть ссылку?" }
+            guard let url = URLComponents(string: what), let host = url.host else { return t("Open this link?") }
             let labels = host.split(separator: ".")
             let isBare = url.query == nil && url.fragment == nil && url.user == nil && (url.path.isEmpty || url.path == "/")
                 && labels.count <= 3 && labels.allSatisfy { $0.count <= 20 }
-            return isBare ? nil : "Открыть ссылку?"
+            return isBare ? nil : t("Open this link?")
         }
         guard parts[0] == "open", what.hasPrefix("/") || what.hasPrefix("~") else { return nil }
         let path = NSString(string: what).expandingTildeInPath
@@ -30,7 +30,7 @@ enum Mac {
         let documents: Set<String> = ["txt", "md", "pdf", "png", "jpg", "jpeg", "gif", "heic", "webp", "mp3", "wav", "m4a", "mp4", "mov",
                                       "csv", "json", "docx", "xlsx", "pptx", "pages", "numbers", "key", "drp", "psd", "fig", "svg", "zip"]
         if isFolder.boolValue, kind.isEmpty { return nil }
-        return documents.contains(kind) && !FileManager.default.isExecutableFile(atPath: path) ? nil : "Открыть этот файл?"
+        return documents.contains(kind) && !FileManager.default.isExecutableFile(atPath: path) ? nil : t("Open this file?")
     }
 
     /// Runs a step written as "open:Safari", "url:https://…", "shot:file" or "shot:clipboard".

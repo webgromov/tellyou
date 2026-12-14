@@ -124,7 +124,7 @@ final class WakeListener {
         dialogUntil = .distantPast
         answered = false
     }
-    static let dialogSeconds = 120.0
+    static var dialogSeconds: Double { Config.talkSeconds }
     /// How the ear writes "tellyou" in the user's voice most often. First in a phrase, it wakes
     /// at once, without the check that costs a second.
     static let strong = try! NSRegularExpression(

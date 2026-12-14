@@ -91,7 +91,7 @@ enum ScreenCapture {
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main!
         let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! CGDirectDisplayID
         guard let display = content.displays.first(where: { $0.displayID == displayID }) ?? content.displays.first else {
-            throw NSError(domain: "tellyou", code: 1, userInfo: [NSLocalizedDescriptionKey: "Экран не найден"])
+            throw NSError(domain: "tellyou", code: 1, userInfo: [NSLocalizedDescriptionKey: t("No screen found")])
         }
 
         let ownWindows = content.windows.filter { $0.owningApplication?.processID == getpid() }
@@ -113,7 +113,7 @@ enum ScreenCapture {
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
         guard let jpeg = NSBitmapImageRep(cgImage: image)
             .representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else {
-            throw NSError(domain: "tellyou", code: 2, userInfo: [NSLocalizedDescriptionKey: "Не удалось сжать скриншот"])
+            throw NSError(domain: "tellyou", code: 2, userInfo: [NSLocalizedDescriptionKey: t("Could not compress the screenshot")])
         }
 
         return Screenshot(jpeg: jpeg, width: image.width, height: image.height, screen: screen)

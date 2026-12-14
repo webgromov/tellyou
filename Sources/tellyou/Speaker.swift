@@ -1,60 +1,18 @@
 import AVFoundation
 
-struct InworldSTT {
-    let apiKey: String
-
-    func transcribe(wav: Data) async throws -> String {
-        let body: [String: Any] = [
-            "transcribeConfig": [
-                "modelId": "inworld/inworld-stt-1",
-                "audioEncoding": "LINEAR16",
-                "sampleRateHertz": Recorder.sampleRate,
-                "numberOfChannels": 1,
-            ],
-            "audioData": ["content": wav.base64EncodedString()],
-        ]
-
-        var request = URLRequest(url: URL(string: "https://api.inworld.ai/stt/v1/transcribe")!)
-        request.httpMethod = "POST"
-        // A recognition that has not come in 12 s will not come: say so instead of a silent minute.
-        request.timeoutInterval = 12
-        log("recognising \(wav.count / 1024) KB of speech")
-        request.setValue("Basic \(apiKey)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw NSError(domain: "tellyou", code: 5, userInfo: [
-                NSLocalizedDescriptionKey: "Inworld STT: \(String(decoding: data, as: UTF8.self))",
-            ])
-        }
-
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let transcription = json?["transcription"] as? [String: Any]
-        return (transcription?["transcript"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-
-/// Streams speech from Inworld and plays it as the chunks arrive.
-final class InworldSpeaker {
-    private let apiKey: String
-    private let voiceId: String
-
-    private static let sampleRate = 48000.0
+/// Gets the speech for a phrase from the chosen voice and plays it.
+final class Speaker {
+    private static let sampleRate = Voice.sampleRate
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private let format = AVAudioFormat(
         commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false
     )!
 
-    var gopnikVoiceId = "Dmitry"
     /// The listener's player while it listens, so the voice and the microphone share an engine.
     var shared: () -> AVAudioPlayerNode? = { nil }
 
-    init(apiKey: String, voiceId: String) {
-        self.apiKey = apiKey
-        self.voiceId = voiceId
+    init() {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
     }
@@ -62,17 +20,26 @@ final class InworldSpeaker {
     /// Key signs the voice skips, as words it can say: "⌘+⇧+[" is read as
     /// "команд шифт левая квадратная скобка". The caption keeps the signs.
     static func aloud(_ text: String) -> String {
-        let keys: [Character: String] = [
+        let isRussian = Lang.code == "ru"
+        let keys: [Character: String] = isRussian ? [
             "⌘": "команд", "⇧": "шифт", "⌥": "опшн", "⌃": "контрол",
             "⌫": "бэкспейс", "⌦": "делит", "⏎": "энтер", "↩": "энтер", "⇥": "таб", "⎋": "эскейп",
             "␣": "пробел", "←": "стрелка влево", "→": "стрелка вправо", "↑": "стрелка вверх",
             "↓": "стрелка вниз",
+        ] : [
+            "⌘": "command", "⇧": "shift", "⌥": "option", "⌃": "control",
+            "⌫": "backspace", "⌦": "delete", "⏎": "enter", "↩": "enter", "⇥": "tab", "⎋": "escape",
+            "␣": "space", "←": "left arrow", "→": "right arrow", "↑": "up arrow", "↓": "down arrow",
         ]
-        // A punctuation key counts as a key only after a plus: "⌘+," but not "жми ⌘+Z,".
-        let signs: [Character: String] = [
+        // A punctuation key counts as a key only after a plus: "⌘+," but not "press ⌘+Z,".
+        let signs: [Character: String] = isRussian ? [
             "[": "левая квадратная скобка", "]": "правая квадратная скобка", ",": "запятая",
             ".": "точка", "/": "слэш", "\\": "обратный слэш", ";": "точка с запятой",
             "'": "апостроф", "\"": "кавычка", "=": "равно", "-": "минус", "`": "обратный апостроф",
+        ] : [
+            "[": "left bracket", "]": "right bracket", ",": "comma", ".": "period", "/": "slash",
+            "\\": "backslash", ";": "semicolon", "'": "apostrophe", "\"": "quote", "=": "equals",
+            "-": "minus", "`": "backtick",
         ]
         let chord = try! Regex(#"(?:[⌘⇧⌥⌃]\+?)+(?:[\p{L}\d]+|\S)?"#)
         var result = text.replacing(chord) { match in
@@ -108,37 +75,7 @@ final class InworldSpeaker {
         // account's limit on simultaneous requests is never reached.
         await SpeechGate.shared.enter()
         defer { Task { await SpeechGate.shared.leave() } }
-        let body: [String: Any] = [
-            "text": Self.aloud(text),
-            // The "Кубик в Кубе" style has a voice of its own.
-            "voiceId": UserDefaults.standard.string(forKey: "style") == "gopnik" ? gopnikVoiceId : voiceId,
-            "modelId": "inworld-tts-2",
-            "audioConfig": ["audioEncoding": "PCM", "sampleRateHertz": Int(Self.sampleRate)],
-        ]
-
-        var request = URLRequest(url: URL(string: "https://api.inworld.ai/tts/v1/voice:stream")!)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 12
-        request.setValue("Basic \(apiKey)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (bytes, _) = try await URLSession.shared.bytes(for: request)
-
-        // The response is NDJSON: one {"result":{"audioContent":"<base64 PCM s16le>"}} per line.
-        var pcm = Data()
-        for try await line in bytes.lines {
-            let json = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
-            guard let result = json?["result"] as? [String: Any],
-                  let base64 = result["audioContent"] as? String,
-                  let chunk = Data(base64Encoded: base64) else {
-                throw NSError(domain: "tellyou", code: 6, userInfo: [
-                    NSLocalizedDescriptionKey: "Inworld TTS: \(line)",
-                ])
-            }
-            pcm.append(chunk)
-        }
-        return pcm
+        return try await Voice.current.speech(for: Self.aloud(text))
     }
 
     /// How long a clip from `fetch` plays, in seconds.

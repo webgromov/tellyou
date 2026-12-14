@@ -14,11 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(openSettings)
 
-        do {
-            pipeline = Pipeline(config: try Config.load())
-        } catch {
-            log("config error: \(error)")
-        }
+        pipeline = Pipeline()
 
         settings.onClear = { [weak self] in self?.pipeline?.clearDrawings() }
         settings.model.onAccept = { [weak self] in self?.pipeline?.doPendingStep() }
@@ -27,13 +23,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pipeline?.onPhase = { [weak self] phase in
             let status: String?
             switch phase {
-            case .listening: status = "Слушаю…"
-            case .thinking: status = "Думаю…"
-            case .speaking: status = "Отвечаю…"
+            case .listening: status = t("Listening…")
+            case .thinking: status = t("Thinking…")
+            case .speaking: status = t("Answering…")
             case .idle:
-                status = self?.pipeline?.isDriving == true ? "Управляю · esc"
-                    : self?.pipeline?.isTalkOpen == true ? "Слушаю дальше · esc"
-                    : JobCenter.shared.needsUser ? "Нужен ты" : JobCenter.shared.isWorking ? "Работаю в фоне" : nil
+                status = self?.pipeline?.isDriving == true ? t("Driving · esc")
+                    : self?.pipeline?.isTalkOpen == true ? t("Still listening · esc")
+                    : JobCenter.shared.needsUser ? t("Your turn") : JobCenter.shared.isWorking ? t("Working in the background") : nil
             }
             self?.settings.setStatus(status)
         }
@@ -115,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.environment["TELLYOU_DEMO"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
                 self?.pipeline?.showDemo()
-                self?.settings.setStatus("Отвечаю…")
+                self?.settings.setStatus(t("Answering…"))
             }
         }
 

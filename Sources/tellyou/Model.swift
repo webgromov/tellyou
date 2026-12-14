@@ -25,7 +25,7 @@ struct LLM: Equatable {
         Provider(id: "deepseek", title: "DeepSeek", base: "https://api.deepseek.com/v1", keysPage: "platform.deepseek.com"),
         Provider(id: "ollama", title: "Ollama", base: "http://localhost:11434/v1", needsKey: false, isLocal: true),
         Provider(id: "lmstudio", title: "LM Studio", base: "http://localhost:1234/v1", needsKey: false, isLocal: true),
-        Provider(id: "custom", title: "Свой адрес", base: "", needsKey: false),
+        Provider(id: "custom", title: t("Custom address"), base: "", needsKey: false),
     ]
 
     var provider = "anthropic"
@@ -47,8 +47,17 @@ struct LLM: Equatable {
 
     // MARK: - The config file
 
-    private static var file: [String: Any] {
-        (try? JSONSerialization.jsonObject(with: Data(contentsOf: Config.fileURL))) as? [String: Any] ?? [:]
+    private static var file: [String: Any] { Config.all }
+
+    /// The quick model for watching what the user does: Haiku with Claude, the main one otherwise.
+    static var fastModel: String {
+        let own = Config.string("fastModel")
+        return own.isEmpty ? (current.isClaude ? "claude-haiku-5-5" : current.model) : own
+    }
+    /// How much the model thinks before it answers: low, medium or high. Claude only.
+    static var effort: String {
+        let own = Config.string("effort")
+        return ["low", "medium", "high"].contains(own) ? own : "low"
     }
 
     static func key(for provider: String) -> String {
@@ -66,20 +75,18 @@ struct LLM: Equatable {
 
     /// Writes the choice and its key into the config, leaving the rest of the file as it is.
     static func save(_ llm: LLM) throws {
-        var file = file
-        file["provider"] = llm.provider
-        file["model"] = llm.model
-        file["baseURL"] = llm.base
-        if llm.provider == "anthropic" {
-            file["anthropicApiKey"] = llm.key
-        } else {
-            var keys = file["keys"] as? [String: String] ?? [:]
-            keys[llm.provider] = llm.key
-            file["keys"] = keys
+        try Config.update { file in
+            file["provider"] = llm.provider
+            file["model"] = llm.model
+            file["baseURL"] = llm.base
+            if llm.provider == "anthropic" {
+                file["anthropicApiKey"] = llm.key
+            } else {
+                var keys = file["keys"] as? [String: String] ?? [:]
+                keys[llm.provider] = llm.key
+                file["keys"] = keys
+            }
         }
-        try FileManager.default.createDirectory(at: Config.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONSerialization.data(withJSONObject: file, options: [.prettyPrinted, .sortedKeys]).write(to: Config.fileURL, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Config.fileURL.path)
         current = llm
         log("model: \(llm.title) \(llm.model)")
     }
@@ -88,7 +95,7 @@ struct LLM: Equatable {
 
     private func request(_ path: String, timeout: TimeInterval) throws -> URLRequest {
         guard let url = URL(string: root + path) else {
-            throw NSError(domain: "tellyou", code: 20, userInfo: [NSLocalizedDescriptionKey: "Адрес модели не задан"])
+            throw NSError(domain: "tellyou", code: 20, userInfo: [NSLocalizedDescriptionKey: t("The model address is not set")])
         }
         var request = URLRequest(url: url)
         request.timeoutInterval = timeout
@@ -106,7 +113,7 @@ struct LLM: Equatable {
     }
 
     /// One question with a picture, answered whole: for the observer and for finding marks.
-    func ask(system: String? = nil, jpeg: Data, text: String, timeout: TimeInterval) async throws -> String {
+    func ask(system: String? = nil, jpeg: Data, text: String, timeout: TimeInterval, model: String? = nil) async throws -> String {
         var messages: [[String: Any]] = []
         if let system { messages.append(["role": "system", "content": system]) }
         messages.append(["role": "user", "content": [
@@ -115,7 +122,7 @@ struct LLM: Equatable {
         ]])
         var request = try request("/chat/completions", timeout: timeout)
         request.httpMethod = "POST"
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["model": model, "messages": messages])
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["model": model ?? self.model, "messages": messages])
         let (data, _) = try await URLSession.shared.data(for: request)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         if let error = json?["error"] { log("model error: \(String(describing: error).prefix(200))") }
@@ -129,7 +136,7 @@ struct LLM: Equatable {
         let (data, response) = try await URLSession.shared.data(for: try request("/models", timeout: 15))
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            let said = ((json?["error"] as? [String: Any])?["message"] as? String) ?? "ответ \((response as? HTTPURLResponse)?.statusCode ?? 0)"
+            let said = ((json?["error"] as? [String: Any])?["message"] as? String) ?? t("response %@", String((response as? HTTPURLResponse)?.statusCode ?? 0))
             throw NSError(domain: "tellyou", code: 21, userInfo: [NSLocalizedDescriptionKey: said])
         }
         return (json?["data"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }

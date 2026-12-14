@@ -260,11 +260,11 @@ private struct CompactView: View {
     private let side: CGFloat = 18
 
     private var status: String { model.status ?? "" }
-    private var isDriving: Bool { status.hasPrefix("Управляю") }
+    private var isDriving: Bool { status.hasPrefix(t("Driving")) }
     private var showsEsc: Bool { status.hasSuffix("esc") }
     private var glyph: String {
-        if status.hasPrefix("Слушаю") { return "waveform" }
-        if status.hasPrefix("Думаю") { return "ellipsis" }
+        if status.hasPrefix(t("Listening")) { return "waveform" }
+        if status.hasPrefix(t("Thinking")) { return "ellipsis" }
         if isDriving { return "cursorarrow.rays" }
         return "speaker.wave.2.fill"
     }
@@ -405,7 +405,7 @@ private struct Switch: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .accessibilityValue(isOn ? "включено" : "выключено")
+        .accessibilityValue(isOn ? t("on") : t("off"))
     }
 }
 
@@ -436,25 +436,27 @@ private struct SettingsView: View {
     @ObservedObject var model: NotchModel
     @ObservedObject private var approvals = Approvals.shared
     let notchSize: CGSize
+    /// Read here so the whole panel is drawn again when the language changes.
+    @AppStorage("language") private var language = Lang.code
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The strip beside the notch: the pages on the left, what to do on the right.
             HStack(spacing: 2) {
-                BarButton(icon: "bubble.left.fill", hint: "Спросить", isOn: model.tab == "home") { show("home") }
-                BarButton(icon: "brain", hint: "Память", isOn: model.tab == "memory") { show("memory") }
-                BarButton(icon: "puzzlepiece.extension.fill", hint: "Подключения", isOn: model.tab == "connections") { show("connections") }
-                BarButton(icon: "cpu", hint: "Модель", isOn: model.tab == "model") { show("model") }
-                BarButton(icon: "slider.horizontal.3", hint: "Настройки", isOn: model.tab == "setup") { show("setup") }
+                BarButton(icon: "bubble.left.fill", hint: t("Ask"), isOn: model.tab == "home") { show("home") }
+                BarButton(icon: "brain", hint: t("Memory"), isOn: model.tab == "memory") { show("memory") }
+                BarButton(icon: "puzzlepiece.extension.fill", hint: t("Connections"), isOn: model.tab == "connections") { show("connections") }
+                BarButton(icon: "cpu", hint: t("Engine: model, hearing and voice"), isOn: model.tab == "model") { show("model") }
+                BarButton(icon: "slider.horizontal.3", hint: t("Settings"), isOn: model.tab == "setup") { show("setup") }
                 Spacer(minLength: 0)
                 if model.status != nil {
-                    BarButton(icon: "stop.fill", hint: "Стоп: замолчать и не слушать дальше") { model.onStop() }
+                    BarButton(icon: "stop.fill", hint: t("Stop: go quiet and stop listening")) { model.onStop() }
                         .transition(.blurReplace)
                 }
-                BarButton(icon: "plus.bubble", hint: "Новая сессия") { model.onNewSession() }
-                BarButton(icon: "eraser", hint: "Стереть рисунки") { model.onClear() }
-                BarButton(icon: "arrow.clockwise", hint: "Перезапустить", action: relaunch)
-                BarButton(icon: "power", hint: "Выход") { NSApp.terminate(nil) }
+                BarButton(icon: "plus.bubble", hint: t("New session")) { model.onNewSession() }
+                BarButton(icon: "eraser", hint: t("Clear the drawings")) { model.onClear() }
+                BarButton(icon: "arrow.clockwise", hint: t("Restart"), action: relaunch)
+                BarButton(icon: "power", hint: t("Quit")) { NSApp.terminate(nil) }
             }
             .padding(.horizontal, 18)
             .frame(height: max(notchSize.height, 30))
@@ -470,7 +472,7 @@ private struct SettingsView: View {
                 switch model.tab {
                 case "memory": MemoryPage(model: model)
                 case "connections": ConnectionsPage(model: model)
-                case "model": ModelPage(model: model)
+                case "model": EnginePage()
                 case "setup": SetupPage(permissions: permissions, model: model)
                 default: HomePage(permissions: permissions, model: model)
                 }
@@ -478,6 +480,7 @@ private struct SettingsView: View {
             .padding(.horizontal, 22)
             .padding(.top, 12)
             .padding(.bottom, 20)
+            .id(language)
         }
         .environment(\.colorScheme, .dark)
         .tint(accent)
@@ -521,13 +524,16 @@ private struct SettingsView: View {
         withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) { model.tab = tab }
     }
 
-    private func relaunch() {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        task.arguments = ["-n", Bundle.main.bundlePath]
-        try? task.run()
-        NSApp.terminate(nil)
-    }
+    private func relaunch() { relaunchApp() }
+}
+
+/// Starts a fresh copy of the app and closes this one: for settings read once at launch.
+private func relaunchApp() {
+    let task = Process()
+    task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    task.arguments = ["-n", Bundle.main.bundlePath]
+    try? task.run()
+    NSApp.terminate(nil)
 }
 
 /// The panel's contents on their way in: blurred and slightly small at first, sharp at the end.
@@ -573,8 +579,8 @@ private struct HomePage: View {
         VStack(alignment: .leading, spacing: 10) {
             if chat.lines.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Спроси голосом или напиши").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
-                    Text("Держи \u{2303}\u{2325} и говори, скажи «tellyou, …» или пиши сюда. Большую работу - разобрать почту, собрать таблицу - заберу в фон и скажу, когда готово.")
+                    Text(t("Ask by voice or type")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
+                    Text(t("Hold ⌃⌥ and speak, say “tellyou, …” or type here. Big jobs, like sorting mail or building a spreadsheet, go to the background and I tell you when they are done."))
                         .font(.system(size: 12.5)).foregroundStyle(quiet).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 4)
@@ -606,7 +612,7 @@ private struct HomePage: View {
                 Button { withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) { model.tab = "setup" } } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11))
-                        Text("Не хватает разрешений - открыть настройки").font(.system(size: 12, weight: .medium))
+                        Text(t("Permissions are missing - open settings")).font(.system(size: 12, weight: .medium))
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(Color(red: 1, green: 0.78, blue: 0.4))
@@ -618,7 +624,7 @@ private struct HomePage: View {
             }
 
             HStack(alignment: .bottom, spacing: 8) {
-                TextField("Спроси или попроси сделать", text: $draft, axis: .vertical)
+                TextField(t("Ask, or ask me to do it"), text: $draft, axis: .vertical)
                     .lineLimit(1...4)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
@@ -636,7 +642,7 @@ private struct HomePage: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isEmpty)
-                .accessibilityLabel("Отправить")
+                .accessibilityLabel(t("Send"))
             }
             .padding(.leading, 14)
             .padding(.trailing, 7)
@@ -708,7 +714,7 @@ private struct CommandCard: View {
             .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                Button("Отмена") { Approvals.shared.resolve(false) }.buttonStyle(ChipStyle())
+                Button(t("Cancel")) { Approvals.shared.resolve(false) }.buttonStyle(ChipStyle())
                 Button(request.yes) { Approvals.shared.resolve(true) }.buttonStyle(ChipStyle(isOn: true))
             }
         }
@@ -737,7 +743,7 @@ private struct JobCard: View {
                 .frame(width: 20, height: 20)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(job.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
-                    Text(job.state == .yourTurn ? "Твой ход: \(job.step)" : job.step)
+                    Text(job.state == .yourTurn ? t("Your turn: %@", job.step) : job.step)
                         .font(.system(size: 11.5)).foregroundStyle(quiet).lineLimit(2)
                         .contentTransition(.opacity)
                         .animation(.easeOut(duration: 0.2), value: job.step)
@@ -745,14 +751,14 @@ private struct JobCard: View {
                 Spacer(minLength: 0)
                 switch job.state {
                 case .working:
-                    Button("Стоп") { JobCenter.shared.stop(job) }.buttonStyle(ChipStyle())
+                    Button(t("Stop")) { JobCenter.shared.stop(job) }.buttonStyle(ChipStyle())
                 case .yourTurn:
                     if let link = job.link {
-                        Button("Открыть") { NSWorkspace.shared.open(link) }.buttonStyle(ChipStyle(isOn: true))
+                        Button(t("Open")) { NSWorkspace.shared.open(link) }.buttonStyle(ChipStyle(isOn: true))
                     }
-                    Button("Дальше") { JobCenter.shared.keepGoing(job) }.buttonStyle(ChipStyle(isOn: job.link == nil))
+                    Button(t("Continue")) { JobCenter.shared.keepGoing(job) }.buttonStyle(ChipStyle(isOn: job.link == nil))
                 case .failed, .stopped:
-                    Button("Повторить") { JobCenter.shared.keepGoing(job) }.buttonStyle(ChipStyle())
+                    Button(t("Retry")) { JobCenter.shared.keepGoing(job) }.buttonStyle(ChipStyle())
                 case .done:
                     EmptyView()
                 }
@@ -777,27 +783,32 @@ private struct JobCard: View {
 private struct SetupPage: View {
     @ObservedObject var permissions: Permissions
     @ObservedObject var model: NotchModel
-    @AppStorage("style") private var style = "standard"
+    @AppStorage("voiceKind") private var voiceKind = Voice.gender
+    @AppStorage("unfiltered") private var unfiltered = Voice.isUnfiltered
     @AppStorage("wake") private var wake = true
+    @AppStorage("captions") private var captions = Config.captions
+    @AppStorage("talkSeconds") private var talkSeconds = 120.0
+    @AppStorage("napMinutes") private var napMinutes = 15.0
+    @AppStorage("language") private var language = Lang.code
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Настройки").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
+            Text(t("Settings")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
                 .frame(height: 28).padding(.leading, 4)
             if !permissions.allGranted {
                 VStack(spacing: 12) {
-                    grant("Микрофон", "слышать вопрос", permissions.microphone, permissions.requestMicrophone)
-                    grant("Запись экрана", "видеть экран, после выдачи перезапусти", permissions.screenRecording, permissions.requestScreenRecording)
-                    grant("Универсальный доступ", "ловить клавиши и клики", permissions.accessibility, permissions.requestAccessibility)
+                    grant(t("Microphone"), t("to hear the question"), permissions.microphone, permissions.requestMicrophone)
+                    grant(t("Screen Recording"), t("to see the screen, restart after granting"), permissions.screenRecording, permissions.requestScreenRecording)
+                    grant(t("Accessibility"), t("to catch keys and clicks"), permissions.accessibility, permissions.requestAccessibility)
                 }
                 .padding(14)
                 .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             // Three ways to call it.
             VStack(spacing: 0) {
-                way(keys: ["\u{2303}", "\u{2325}"], "Держи и говори", "короткое нажатие стирает рисунки")
+                way(keys: ["\u{2303}", "\u{2325}"], t("Hold and speak"), t("a short press clears the drawings"))
                 Rectangle().fill(.white.opacity(0.06)).frame(height: 1).padding(.leading, 68)
-                way(keys: ["\u{2303}", "\u{2303}"], "Нажми дважды и пиши", nil)
+                way(keys: ["\u{2303}", "\u{2303}"], t("Press twice and type"), nil)
                 Rectangle().fill(.white.opacity(0.06)).frame(height: 1).padding(.leading, 68)
                 HStack(spacing: 12) {
                     Image(systemName: "waveform")
@@ -805,25 +816,55 @@ private struct SetupPage: View {
                         .foregroundStyle(wake ? accent : quiet)
                         .frame(width: 46, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Скажи «tellyou, …»").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.92))
-                        Text(wake ? "слушаю имя, звук не уходит с Mac" : "выключено").font(.system(size: 11)).foregroundStyle(quiet)
+                        Text(t("Say “tellyou, …”")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.92))
+                        Text(wake ? t("listening for the name, the sound stays on the Mac") : t("off")).font(.system(size: 11)).foregroundStyle(quiet)
                     }
                     Spacer(minLength: 0)
-                    Switch(title: "Слушать имя", isOn: $wake)
+                    Switch(title: t("Listen for the name"), isOn: $wake)
                 }
                 .padding(.horizontal, 14)
                 .frame(height: 50)
             }
             .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .onChange(of: wake) { _, isOn in model.onWake(isOn) }
-            HStack(spacing: 6) {
-                Text("Говорит").font(.system(size: 12)).foregroundStyle(quiet).padding(.trailing, 4)
-                Button("Стандартный") { style = "standard" }.buttonStyle(ChipStyle(isOn: style == "standard"))
-                Button("Кубик в Кубе") { style = "gopnik" }.buttonStyle(ChipStyle(isOn: style == "gopnik"))
-                Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                row(t("Language")) {
+                    Dropdown(title: Lang.all.first { $0.code == Lang.code }!.name, options: Lang.all.map { ($0.code, $0.name) }, picked: Lang.code) { language = $0 }
+                }
+                line
+                row(t("Voice")) {
+                    Dropdown(title: t(voiceKind == "female" ? "Female" : "Male"),
+                             options: [("male", t("Male")), ("female", t("Female"))], picked: voiceKind) { voiceKind = $0 }
+                }
+                line
+                row(t("Uncensored speech")) { Switch(title: t("Uncensored speech"), isOn: $unfiltered) }
+                line
+                row(t("Captions at the bottom of the screen")) { Switch(title: t("Captions"), isOn: $captions) }
+                line
+                row(t("Keep listening without the name after an answer")) {
+                    Dropdown(seconds: $talkSeconds, options: [(0, t("Off")), (30, t("30 s")), (120, t("2 min")), (300, t("5 min"))])
+                }
+                line
+                row(t("Release the microphone when idle")) {
+                    Dropdown(seconds: $napMinutes, options: [(5, t("5 min")), (15, t("15 min")), (60, t("1 h")), (0, t("Never"))])
+                }
             }
-            .padding(.leading, 4)
+            .padding(.horizontal, 14)
+            .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            About()
         }
+    }
+
+    private var line: some View { Rectangle().fill(.white.opacity(0.06)).frame(height: 1) }
+
+    private func row<Control: View>(_ title: String, @ViewBuilder control: () -> Control) -> some View {
+        HStack(spacing: 10) {
+            Text(title).font(.system(size: 13)).foregroundStyle(.white.opacity(0.92)).lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            control()
+        }
+        .frame(minHeight: 44)
     }
 
     private func way(keys: [String], _ title: String, _ note: String?) -> some View {
@@ -850,14 +891,299 @@ private struct SetupPage: View {
                 Text(purpose).font(.system(size: 11)).foregroundStyle(quiet)
             }
             Spacer()
-            if !granted { Button("Выдать", action: request).buttonStyle(ChipStyle(isOn: true)) }
+            if !granted { Button(t("Grant"), action: request).buttonStyle(ChipStyle(isOn: true)) }
+        }
+    }
+}
+
+/// The three things under the hood, each set on its own: what answers, what hears, what speaks.
+private struct EnginePage: View {
+    @AppStorage("enginePart") private var part = "answers"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Text(t("Engine")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
+                    .padding(.leading, 4).padding(.trailing, 6)
+                Button(t("Answers")) { part = "answers" }.buttonStyle(ChipStyle(isOn: part == "answers"))
+                Button(t("Hearing")) { part = "ear" }.buttonStyle(ChipStyle(isOn: part == "ear"))
+                Button(t("Voice")) { part = "voice" }.buttonStyle(ChipStyle(isOn: part == "voice"))
+                Button(t("Apps")) { part = "apps" }.buttonStyle(ChipStyle(isOn: part == "apps"))
+                Spacer(minLength: 0)
+            }
+            .frame(height: 28)
+            switch part {
+            case "ear": EarForm()
+            case "voice": VoiceForm()
+            case "apps": ComposioKey()
+            default: AnswersForm()
+            }
+        }
+    }
+}
+
+/// A setting with its name on the left, so a filled field still says what it is.
+private struct FieldRow<Content: View>: View {
+    let label: String
+    @ViewBuilder var content: Content
+
+    init(_ label: String, @ViewBuilder content: () -> Content) {
+        self.label = label
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(label).font(.system(size: 12)).foregroundStyle(quiet).frame(width: 64, alignment: .leading)
+            content
+        }
+    }
+}
+
+private struct InputField: View {
+    let prompt: String
+    @Binding var text: String
+    var isSecret = false
+
+    init(_ prompt: String, text: Binding<String>, isSecret: Bool = false) {
+        self.prompt = prompt
+        _text = text
+        self.isSecret = isSecret
+    }
+
+    var body: some View {
+        Group {
+            if isSecret { SecureField(prompt, text: $text) } else { TextField(prompt, text: $text) }
+        }
+        .textFieldStyle(.plain)
+        .font(.system(size: 13))
+        .padding(.horizontal, 12)
+        .frame(height: 34)
+        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+/// The last line of a form: the button that saves, and what is in use or what went wrong.
+private struct ApplyRow: View {
+    let note: String
+    var isBad = false
+    var isOff = false
+    var extra: (title: String, action: () -> Void)?
+    let apply: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(t("Apply"), action: apply).buttonStyle(ChipStyle(isOn: true)).disabled(isOff).opacity(isOff ? 0.4 : 1)
+            if let extra { Button(extra.title, action: extra.action).buttonStyle(ChipStyle()) }
+            Text(note).font(.system(size: 11.5)).lineLimit(2)
+                .foregroundStyle(isBad ? Color(red: 1, green: 0.62, blue: 0.55) : quiet)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 4)
+    }
+}
+
+private let speechProviders: [(id: String, title: String)] = [("apple", "This Mac"), ("inworld", "Inworld"), ("openai", "OpenAI API")]
+/// The voices to set: the two to pick from, and an optional one for uncensored speech.
+private let voiceKinds: [(id: String, title: String)] = [("male", "Male"), ("female", "Female"), ("unfiltered", "Unfiltered")]
+
+/// What turns the question into text.
+private struct EarForm: View {
+    @State private var draft = Ear.current
+    @State private var inworldKey = ""
+    @State private var key = ""
+    @State private var note: String?
+    @State private var isBad = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                ForEach(speechProviders, id: \.id) { one in
+                    Button(one.title) { draft.provider = one.id; note = nil }.buttonStyle(ChipStyle(isOn: draft.provider == one.id))
+                }
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                switch draft.provider {
+                case "inworld":
+                    FieldRow(t("Key")) { InputField(Config.string("inworldApiKey").isEmpty ? t("Inworld key") : t("saved, a new one goes here"), text: $inworldKey, isSecret: true) }
+                    FieldRow(t("Model")) { InputField("inworld/inworld-stt-1", text: $draft.model) }
+                    hint(t("Get a key at inworld.ai. Hearing and voice share it."))
+                case "openai":
+                    FieldRow(t("Address")) { InputField("https://api.openai.com/v1", text: $draft.base) }
+                    FieldRow(t("Key")) { InputField(draft.key.isEmpty ? t("key, if the server asks for one") : t("saved, a new one goes here"), text: $key, isSecret: true) }
+                    FieldRow(t("Model")) { InputField(t("name of the recognition model"), text: $draft.model) }
+                    FieldRow(t("Language")) { InputField(t("en, de… empty follows the language in Settings"), text: $draft.language) }
+                    hint(t("Any server with /audio/transcriptions works: OpenAI, Groq, your own Whisper."))
+                default:
+                    FieldRow(t("Language")) { InputField(t("en-US, de-DE… empty follows the language in Settings"), text: $draft.language) }
+                    hint(t("The Mac recognises speech itself. No key, the sound goes nowhere. Less accurate than a cloud service."))
+                }
+            }
+            .padding(14)
+            .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            ApplyRow(note: note ?? t("In use: %@", title(Ear.current.provider)), isBad: isBad, apply: apply)
+        }
+    }
+
+    private func title(_ id: String) -> String { speechProviders.first { $0.id == id }?.title ?? id }
+
+    private func hint(_ text: String) -> some View {
+        Text(text).font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func apply() {
+        do {
+            if !key.isEmpty { draft.key = key }
+            if !inworldKey.isEmpty { try Config.update { $0["inworldApiKey"] = inworldKey } }
+            try Ear.save(draft)
+            key = ""
+            inworldKey = ""
+            note = t("Saved. %@ listens now", title(draft.provider))
+            isBad = false
+        } catch {
+            note = t("Not saved: %@", error.localizedDescription)
+            isBad = true
+        }
+    }
+}
+
+/// What speaks the answer: the service, and a voice for each of the three kinds, with a way
+/// to hear one before saving.
+private struct VoiceForm: View {
+    @State private var draft = Voice.current
+    @State private var slot = Voice.kind
+    @State private var inworldKey = ""
+    @State private var key = ""
+    @State private var note: String?
+    @State private var isBad = false
+    @State private var isTrying = false
+    @State private var player: AVAudioPlayer?
+    private let voices = Voice.macVoices
+
+    /// The voice typed or picked for the kind being edited, in the current language.
+    private var picked: Binding<String> {
+        Binding(
+            get: { draft.voices[Lang.code]?[slot] ?? "" },
+            set: { draft.voices[Lang.code, default: [:]][slot] = $0.trimmingCharacters(in: .whitespaces) })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                ForEach(speechProviders, id: \.id) { one in
+                    Button(t(one.title)) { choose(one.id) }.buttonStyle(ChipStyle(isOn: draft.provider == one.id))
+                }
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                switch draft.provider {
+                case "inworld":
+                    FieldRow(t("Key")) { InputField(Config.string("inworldApiKey").isEmpty ? t("Inworld key") : t("saved, a new one goes here"), text: $inworldKey, isSecret: true) }
+                    FieldRow(t("Model")) { InputField("inworld-tts-2", text: $draft.model) }
+                case "openai":
+                    FieldRow(t("Address")) { InputField("https://api.openai.com/v1", text: $draft.base) }
+                    FieldRow(t("Key")) { InputField(draft.key.isEmpty ? t("key, if the server asks for one") : t("saved, a new one goes here"), text: $key, isSecret: true) }
+                    FieldRow(t("Model")) { InputField(t("name of the speech model"), text: $draft.model) }
+                default:
+                    EmptyView()
+                }
+                FieldRow(t("Voice")) {
+                    HStack(spacing: 6) {
+                        ForEach(voiceKinds, id: \.id) { kind in
+                            Button(t(kind.title)) { slot = kind.id }.buttonStyle(ChipStyle(isOn: slot == kind.id))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+                if draft.provider == "apple" {
+                    FieldRow("") {
+                        Dropdown(title: voices.first { $0.id == draft.id(for: slot) }?.name ?? t("Voice"),
+                                 options: voices.map { ($0.id, $0.name) }, picked: draft.id(for: slot)) { picked.wrappedValue = $0 }
+                        Spacer(minLength: 0)
+                    }
+                    Text(t("Voices of macOS: no key, nothing leaves the Mac. Better ones are added in System Settings, Accessibility, Spoken Content."))
+                        .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    FieldRow("") { InputField(draft.defaultId(for: slot), text: picked) }
+                    Text(t("Empty means the stock voice shown in grey. Any voice of this service works, a cloned one too. Voices are kept per language. Uncensored speech uses the chosen voice unless it has one of its own."))
+                        .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+                }
+                FieldRow(t("Pace")) {
+                    HStack(spacing: 6) {
+                        ForEach([0.85, 1.0, 1.15, 1.3], id: \.self) { speed in
+                            Button(speed == 1 ? t("Normal") : String(format: "×%.2g", speed)) { draft.speed = speed }
+                                .buttonStyle(ChipStyle(isOn: abs(draft.speed - speed) < 0.01))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .padding(14)
+            .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            ApplyRow(note: note ?? t("In use: %@", title(Voice.current.provider)), isBad: isBad,
+                     extra: (isTrying ? t("Speaking…") : t("Listen"), listen), apply: apply)
+        }
+    }
+
+    private func title(_ id: String) -> String { t(speechProviders.first { $0.id == id }?.title ?? id) }
+
+    private func choose(_ id: String) {
+        guard id != draft.provider else { return }
+        let saved = Voice.current
+        draft = id == saved.provider ? saved : Voice(provider: id)
+        note = nil
+        isBad = false
+    }
+
+    private var candidate: Voice {
+        var voice = draft
+        if !key.isEmpty { voice.key = key }
+        return voice
+    }
+
+    /// Says a phrase with what is in the form now, before anything is saved.
+    private func listen() {
+        guard !isTrying else { return }
+        isTrying = true
+        let voice = candidate
+        let kind = slot
+        let typed = inworldKey
+        Task { @MainActor in
+            defer { isTrying = false }
+            do {
+                // A typed Inworld key has to be in place for the request to use it.
+                if voice.provider == "inworld", !typed.isEmpty { try Config.update { $0["inworldApiKey"] = typed } }
+                let pcm = try await voice.speech(for: t("Hi, I'm tellyou. This is how I will sound."), kind: kind)
+                guard !pcm.isEmpty else { throw NSError(domain: "tellyou", code: 29, userInfo: [NSLocalizedDescriptionKey: t("no sound came back")]) }
+                player = try AVAudioPlayer(data: Recorder.wav(from: pcm, sampleRate: Int(Voice.sampleRate)))
+                player?.play()
+                note = t("That is the one. Press Apply to keep it")
+                isBad = false
+            } catch {
+                note = t("Did not play: %@", error.localizedDescription)
+                isBad = true
+            }
+        }
+    }
+
+    private func apply() {
+        do {
+            if !inworldKey.isEmpty { try Config.update { $0["inworldApiKey"] = inworldKey } }
+            try Voice.save(candidate)
+            key = ""
+            inworldKey = ""
+            note = t("Saved. %@ speaks now", title(draft.provider))
+            isBad = false
+        } catch {
+            note = t("Not saved: %@", error.localizedDescription)
+            isBad = true
         }
     }
 }
 
 /// Which model answers: the provider, its key, the model, and for Ollama a download by name.
-private struct ModelPage: View {
-    @ObservedObject var model: NotchModel
+private struct AnswersForm: View {
     @State private var draft = LLM.current
     /// A new key as it is typed. Left empty, the saved one stays.
     @State private var key = ""
@@ -870,95 +1196,90 @@ private struct ModelPage: View {
     @State private var pullShare: Double?
     @State private var pullStatus: String?
     @State private var ollamaRuns = true
+    @State private var fast = Config.string("fastModel")
+    @State private var effort = LLM.effort
 
     private var provider: LLM.Provider { LLM.providers.first { $0.id == draft.provider } ?? LLM.providers[0] }
     private var hasKey: Bool { !LLM.key(for: draft.provider).isEmpty }
     private var shown: [String] {
-        query.isEmpty ? names : names.filter { $0.localizedCaseInsensitiveContains(query) }
+        let typed = draft.model
+        let found = names.filter { $0.localizedCaseInsensitiveContains(typed) }
+        return typed.isEmpty || names.contains(typed) || found.isEmpty ? names : found
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Модель").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
-                .frame(height: 28).padding(.leading, 4)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
-                ForEach(LLM.providers) { one in
-                    Button(one.title) { choose(one) }.buttonStyle(ChipStyle(isOn: one.id == draft.provider))
-                }
-            }
             VStack(alignment: .leading, spacing: 8) {
-                if provider.id == "custom" { field("Адрес API, https://…/v1", text: $draft.base) }
+                FieldRow(t("Provider")) {
+                    Dropdown(title: provider.title, options: LLM.providers.map { ($0.id, $0.title) }, picked: draft.provider) { id in
+                        if let one = LLM.providers.first(where: { $0.id == id }) { choose(one) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                if provider.id == "custom" { FieldRow(t("Address")) { InputField("https://…/v1", text: $draft.base) } }
                 if provider.needsKey || provider.id == "custom" {
-                    SecureField(hasKey ? "Ключ сохранён. Новый - сюда" : "API-ключ", text: $key)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 13))
-                        .padding(.horizontal, 12)
-                        .frame(height: 34)
-                        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    FieldRow(t("Key")) { InputField(hasKey ? t("saved, a new one goes here") : t("API key"), text: $key, isSecret: true) }
                     if !provider.keysPage.isEmpty {
-                        Text("Ключ делают на \(provider.keysPage). Он лежит только в ~/.config/tellyou/config.json.")
+                        Text(t("Get a key at %@. It is kept only in ~/.config/tellyou/config.json.", provider.keysPage))
                             .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if provider.id == "ollama" { ollama }
-                HStack(spacing: 6) {
-                    field(names.isEmpty ? "Название модели" : "Найти модель", text: names.isEmpty ? $draft.model : $query)
-                    Button(isLoading ? "Ищу…" : "Список") { Task { await load() } }.buttonStyle(ChipStyle()).disabled(isLoading)
-                }
-                if !names.isEmpty {
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(shown.prefix(200), id: \.self) { name in
-                                Button { draft.model = name } label: {
-                                    HStack {
-                                        Text(name).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
-                                        Spacer(minLength: 0)
-                                        if name == draft.model {
-                                            Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(accent)
-                                        }
-                                    }
-                                    .padding(.horizontal, 12)
-                                    .frame(height: 28)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                FieldRow(t("Model")) {
+                    InputField(t("model name"), text: $draft.model)
+                    if names.isEmpty {
+                        Button(isLoading ? t("Looking…") : t("List")) { Task { await load() } }.buttonStyle(ChipStyle()).disabled(isLoading)
+                    } else {
+                        // What is typed narrows the list, until it names a model exactly.
+                        Dropdown(title: t("List"), options: shown.prefix(60).map { ($0, $0) }, picked: draft.model) { draft.model = $0 }
                     }
-                    .scrollIndicators(.never)
-                    .frame(height: min(CGFloat(shown.count) * 28, 140))
-                    .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                FieldRow(t("Fast")) {
+                    InputField(draft.isClaude ? "claude-haiku-5-5" : t("the same one that answers"), text: $fast)
+                }
+                Text(t("The fast model watches what you do after an answer. It needs speed, not depth."))
+                    .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+                if draft.isClaude {
+                    FieldRow(t("Depth")) {
+                        Dropdown(title: t(["low": "Quick", "medium": "Medium", "high": "Deep"][effort] ?? "Quick"),
+                                 options: [("low", t("Quick")), ("medium", t("Medium")), ("high", t("Deep"))], picked: effort) { effort = $0 }
+                        Spacer(minLength: 0)
+                    }
                 }
                 if !draft.isClaude {
-                    Text("С этой моделью tellyou видит экран, отвечает и ставит метки. Поиск в сети, приложения, терминал и фоновые задачи работают только с Claude.")
+                    Text(t("With this model tellyou sees the screen, answers and puts marks. Web search, apps, the terminal and background jobs work only with Claude."))
                         .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(14)
             .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             HStack(spacing: 8) {
-                Button("Применить", action: apply).buttonStyle(ChipStyle(isOn: true))
+                Button(t("Apply"), action: apply).buttonStyle(ChipStyle(isOn: true))
                     .disabled(draft.model.isEmpty && !draft.isClaude).opacity(draft.model.isEmpty && !draft.isClaude ? 0.4 : 1)
-                Text(note ?? "Сейчас: \(LLM.current.title)\(LLM.current.model.isEmpty ? "" : " · " + LLM.current.model)")
+                Text(note ?? t("In use: %@", LLM.current.title + (LLM.current.model.isEmpty ? "" : " · " + LLM.current.model)))
                     .font(.system(size: 11.5)).lineLimit(2)
                     .foregroundStyle(isBad ? Color(red: 1, green: 0.62, blue: 0.55) : quiet)
                 Spacer(minLength: 0)
             }
             .padding(.leading, 4)
         }
-        .task { await load() }
+        .task {
+            // Claude answers with Opus until another one is picked: the list shows that.
+            if draft.isClaude, draft.model.isEmpty { draft.model = "claude-opus-5-5" }
+            await load()
+        }
     }
 
     private var ollama: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !ollamaRuns {
-                Text("Ollama не отвечает. Поставь её с ollama.com и запусти, потом нажми «Список».")
+                Text(t("Ollama is not answering. Install it from ollama.com, start it, then press List."))
                     .font(.system(size: 11.5)).foregroundStyle(Color(red: 1, green: 0.62, blue: 0.55))
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 6) {
-                field("Скачать модель, например gemma3", text: $pullName)
-                Button(pullStatus == nil ? "Скачать" : "Качаю…", action: pull).buttonStyle(ChipStyle())
+                field(t("Download a model, for example gemma3"), text: $pullName)
+                Button(pullStatus == nil ? t("Download") : t("Downloading…"), action: pull).buttonStyle(ChipStyle())
                     .disabled(pullName.trimmingCharacters(in: .whitespaces).isEmpty || pullStatus != nil)
             }
             if let pullStatus {
@@ -970,7 +1291,7 @@ private struct ModelPage: View {
                     Text(pullStatus).font(.system(size: 11)).foregroundStyle(quiet).lineLimit(1)
                 }
             }
-            Text("Нужна модель, которая видит картинки: иначе экран она не разберёт.")
+            Text(t("Pick a model that reads images: otherwise it cannot make out the screen."))
                 .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -1005,14 +1326,14 @@ private struct ModelPage: View {
             names = []
             // Without a key there is nothing to list yet: that is not worth an error.
             if provider.needsKey, candidate.key.isEmpty { return }
-            note = "Список не получен: \(error.localizedDescription)"
+            note = t("Could not get the list: %@", error.localizedDescription)
             isBad = true
         }
     }
 
     private func pull() {
         let name = pullName.trimmingCharacters(in: .whitespaces)
-        pullStatus = "начинаю"
+        pullStatus = t("starting")
         pullShare = nil
         Task { @MainActor in
             do {
@@ -1022,10 +1343,10 @@ private struct ModelPage: View {
                 }
                 draft.model = name
                 pullName = ""
-                note = "\(name) скачана"
+                note = t("%@ is downloaded", name)
                 isBad = false
             } catch {
-                note = "Не скачалась: \(error.localizedDescription)"
+                note = t("Download failed: %@", error.localizedDescription)
                 isBad = true
             }
             pullStatus = nil
@@ -1036,11 +1357,15 @@ private struct ModelPage: View {
     private func apply() {
         do {
             try LLM.save(candidate)
+            try Config.update {
+                $0["fastModel"] = fast.trimmingCharacters(in: .whitespaces)
+                $0["effort"] = effort
+            }
             key = ""
-            note = "Сохранено. Отвечает \(LLM.current.title)\(LLM.current.model.isEmpty ? "" : " · " + LLM.current.model)"
+            note = t("Saved. %@ answers now", LLM.current.title + (LLM.current.model.isEmpty ? "" : " · " + LLM.current.model))
             isBad = false
         } catch {
-            note = "Не сохранилось: \(error.localizedDescription)"
+            note = t("Not saved: %@", error.localizedDescription)
             isBad = true
         }
     }
@@ -1055,6 +1380,108 @@ private struct ModelPage: View {
     }
 }
 
+/// One value out of a few, shown as the value itself; the rest open in a menu.
+private struct Dropdown: View {
+    let title: String
+    let options: [(id: String, title: String)]
+    let picked: String
+    let pick: (String) -> Void
+
+    init(title: String, options: [(String, String)], picked: String, pick: @escaping (String) -> Void) {
+        self.title = title
+        self.options = options.map { (id: $0.0, title: $0.1) }
+        self.picked = picked
+        self.pick = pick
+    }
+
+    /// A number of seconds or minutes with a name for each choice.
+    init(seconds: Binding<Double>, options: [(Double, String)]) {
+        self.init(
+            title: options.first { $0.0 == seconds.wrappedValue }?.1 ?? String(Int(seconds.wrappedValue)),
+            options: options.map { (String($0.0), $0.1) }, picked: String(seconds.wrappedValue)
+        ) { seconds.wrappedValue = Double($0) ?? seconds.wrappedValue }
+    }
+
+    var body: some View {
+        Menu {
+            ForEach(options, id: \.id) { option in
+                Button { pick(option.id) } label: {
+                    if option.id == picked { Label(option.title, systemImage: "checkmark") } else { Text(option.title) }
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.92))
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(quiet)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .background(.white.opacity(0.08), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(title)
+    }
+}
+
+/// The key that lets it into the user's apps. Read once at launch, so saving restarts the app.
+private struct ComposioKey: View {
+    @State private var key = ""
+    @State private var problem: String?
+    private var hasKey: Bool { !Config.string("composioApiKey").isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                InputField(hasKey ? t("Composio key saved. A new one goes here") : t("Composio key: mail, calendar, tasks"), text: $key, isSecret: true)
+                Button(t("Save"), action: save).buttonStyle(ChipStyle(isOn: !key.isEmpty)).disabled(key.isEmpty).opacity(key.isEmpty ? 0.4 : 1)
+            }
+            Text(problem ?? t("Get a key at composio.dev. tellyou restarts after saving. Your own MCP servers are added on the Connections tab."))
+                .font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(problem == nil ? quiet : Color(red: 1, green: 0.62, blue: 0.55))
+        }
+        .padding(14)
+        .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func save() {
+        do {
+            try Config.update { $0["composioApiKey"] = key.trimmingCharacters(in: .whitespacesAndNewlines) }
+            relaunchApp()
+        } catch {
+            problem = t("Not saved: %@", error.localizedDescription)
+        }
+    }
+}
+
+/// Who made it and where the code lives.
+private struct About: View {
+    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let icon = NSImage(named: "AppIcon") ?? NSApp.applicationIconImage {
+                Image(nsImage: icon).resizable().frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("tellyou \(version)").font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.92))
+                Text("Alex Gromov · Apache 2.0").font(.system(size: 11)).foregroundStyle(quiet)
+            }
+            Spacer(minLength: 0)
+            link("GitHub", "https://github.com/webgromov/tellyou")
+            link("gromov.live", "https://gromov.live")
+        }
+        .padding(.leading, 4)
+    }
+
+    private func link(_ title: String, _ address: String) -> some View {
+        Button(title) { if let url = URL(string: address) { NSWorkspace.shared.open(url) } }.buttonStyle(ChipStyle())
+    }
+}
+
 /// What it keeps from one session to the next: look, remove a line, wipe it all.
 private struct MemoryPage: View {
     @ObservedObject var model: NotchModel
@@ -1063,11 +1490,11 @@ private struct MemoryPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Память").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
+                Text(t("Memory")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
                 if !memories.isEmpty { Text("\(memories.count)").font(.system(size: 13)).monospacedDigit().foregroundStyle(quiet) }
                 Spacer(minLength: 0)
                 if !memories.isEmpty {
-                    Button("Очистить всё") {
+                    Button(t("Clear all")) {
                         Memory.clear()
                         withAnimation(.easeOut(duration: 0.2)) { memories = [] }
                     }
@@ -1078,7 +1505,7 @@ private struct MemoryPage: View {
             .padding(.leading, 4)
 
             if memories.isEmpty {
-                Text("Пока пусто. Скажи «запомни, что…», и это останется между сессиями. Свои ошибки он записывает сюда сам.")
+                Text(t("Nothing yet. Say “remember that…” and it stays between sessions. It writes down its own mistakes here too."))
                     .font(.system(size: 12.5))
                     .foregroundStyle(quiet)
                     .lineSpacing(2)
@@ -1099,7 +1526,7 @@ private struct MemoryPage: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .textSelection(.enabled)
-                                RowButton(icon: "xmark", hint: "Забыть") {
+                                RowButton(icon: "xmark", hint: t("Forget")) {
                                     Memory.forget(line)
                                     withAnimation(.easeOut(duration: 0.2)) { memories.removeAll { $0 == line } }
                                 }
@@ -1184,7 +1611,7 @@ private struct AppTile: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.14), value: isHovered)
-        .help(count > 0 ? "\(app.name): добавить ещё аккаунт" : "Подключить \(app.name)")
+        .help(count > 0 ? t("%@: add another account", app.name) : t("Connect %@", app.name))
     }
 }
 
@@ -1230,13 +1657,13 @@ private struct ConnectionsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Подключения").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
+            Text(t("Connections")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
                 .frame(height: 28).padding(.leading, 4)
 
             HStack(spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(quiet)
-                    TextField("Найти приложение", text: $query)
+                    TextField(t("Find an app"), text: $query)
                         .textFieldStyle(.plain)
                         .font(.system(size: 13))
                         .onExitCommand { if query.isEmpty { model.onDismiss() } else { query = "" } }
@@ -1244,33 +1671,29 @@ private struct ConnectionsPage: View {
                 .padding(.horizontal, 12)
                 .frame(height: 34)
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                Button("Свой коннектор") { withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { isAdding.toggle() } }
+                Button(t("Custom connector")) { withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { isAdding.toggle() } }
                     .buttonStyle(ChipStyle(isOn: !isAdding))
             }
 
             if isAdding { form }
 
             if model.apps == nil {
-                Text("Добавь composioApiKey в ~/.config/tellyou/config.json и перезапусти.")
-                    .font(.system(size: 12)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                ComposioKey()
             } else {
                 HStack(spacing: 6) {
-                    Button(mine.isEmpty && connections.isEmpty ? "Мои" : "Мои · \(mine.count + connections.count)") { show(mine: true) }
+                    Button(mine.isEmpty && connections.isEmpty ? t("Mine") : t("Mine") + " · \(mine.count + connections.count)") { show(mine: true) }
                         .buttonStyle(ChipStyle(isOn: showsMine))
-                    Button("Каталог") { show(mine: false) }.buttonStyle(ChipStyle(isOn: !showsMine))
+                    Button(t("Catalog")) { show(mine: false) }.buttonStyle(ChipStyle(isOn: !showsMine))
                     Spacer(minLength: 0)
                     if !showsMine {
-                        RowButton(icon: "chevron.left", hint: "Назад") { turn(to: page - 1) }
+                        RowButton(icon: "chevron.left", hint: t("Back")) { turn(to: page - 1) }
                             .disabled(page == 0).opacity(page == 0 ? 0.3 : 1)
                         Text("\(page + 1)")
                             .font(.system(size: 12, weight: .semibold)).monospacedDigit()
                             .foregroundStyle(.white.opacity(0.86))
                             .contentTransition(.numericText(value: Double(page)))
                             .frame(minWidth: 16)
-                        RowButton(icon: "chevron.right", hint: "Дальше") { turn(to: page + 1) }
+                        RowButton(icon: "chevron.right", hint: t("Continue")) { turn(to: page + 1) }
                             .disabled(!hasNext).opacity(hasNext ? 1 : 0.3)
                     }
                 }
@@ -1287,7 +1710,7 @@ private struct ConnectionsPage: View {
                     .frame(height: 306, alignment: .top)
                     .overlay {
                         if found?.isEmpty == true {
-                            Text("Ничего не нашлось по «\(query)»").font(.system(size: 12.5)).foregroundStyle(quiet)
+                            Text(t("Nothing found for “%@”", query)).font(.system(size: 12.5)).foregroundStyle(quiet)
                         }
                     }
                     .id(page)
@@ -1331,7 +1754,7 @@ private struct ConnectionsPage: View {
 
     @ViewBuilder private var mineList: some View {
         if mine.isEmpty && connections.isEmpty {
-            Text("Пока ничего не подключено. Выбери приложение в каталоге - вход откроется в браузере.")
+            Text(t("Nothing is connected yet. Pick an app in the catalog - sign-in opens in the browser."))
                 .font(.system(size: 12.5)).foregroundStyle(quiet).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1361,7 +1784,7 @@ private struct ConnectionsPage: View {
                     Text(app.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
                     HStack(spacing: 5) {
                         Circle().fill(Color(red: 0.35, green: 0.85, blue: 0.5)).frame(width: 5, height: 5)
-                        Text(own.count == 1 ? "Подключено" : "Подключено · аккаунтов: \(own.count)")
+                        Text(own.count == 1 ? t("Connected") : t("Connected · accounts: %@", String(own.count)))
                             .font(.system(size: 11, weight: .medium)).foregroundStyle(Color(red: 0.45, green: 0.86, blue: 0.58))
                     }
                 }
@@ -1383,7 +1806,7 @@ private struct ConnectionsPage: View {
                         }
                         .frame(width: 24, height: 24)
                         .overlay(Circle().strokeBorder(.white.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
-                        Text("Добавить ещё аккаунт \(app.name)").font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                        Text(t("Add another %@ account", app.name)).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.7))
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10)
@@ -1409,7 +1832,7 @@ private struct ConnectionsPage: View {
                     Text(account.address).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.92))
                         .lineLimit(1).truncationMode(.middle)
                     if labelling == account.id {
-                        TextField("Работа, личный…", text: $labelDraft)
+                        TextField(t("Work, personal…"), text: $labelDraft)
                             .textFieldStyle(.plain)
                             .font(.system(size: 11, weight: .medium))
                             .focused($isLabelling)
@@ -1425,7 +1848,7 @@ private struct ConnectionsPage: View {
                             labelling = account.id
                             isLabelling = true
                         } label: {
-                            Text(account.label.isEmpty ? "метка" : account.label)
+                            Text(account.label.isEmpty ? t("label") : account.label)
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(account.label.isEmpty ? .white.opacity(0.4) : Color(red: 0.8, green: 0.7, blue: 1))
                                 .padding(.horizontal, 7)
@@ -1433,16 +1856,16 @@ private struct ConnectionsPage: View {
                                 .background(account.label.isEmpty ? Color.white.opacity(0.06) : accent.opacity(0.22), in: Capsule())
                         }
                         .buttonStyle(.plain)
-                        .help("Метка, чтобы различать аккаунты: «проверь рабочую почту»")
+                        .help(t("A label to tell accounts apart: “check my work mail”"))
                     }
                 }
                 if let since = account.since {
-                    Text("с " + since.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "ru_RU"))))
+                    Text(t("since %@", since.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: Lang.locale)))))
                         .font(.system(size: 10.5)).foregroundStyle(quiet)
                 }
             }
             Spacer(minLength: 0)
-            Button("Отключить") { disconnect(account) }.buttonStyle(ChipStyle())
+            Button(t("Disconnect")) { disconnect(account) }.buttonStyle(ChipStyle())
         }
         .padding(.horizontal, 10)
         .frame(height: 50)
@@ -1468,7 +1891,7 @@ private struct ConnectionsPage: View {
                             Connections.save(connections)
                         }
                     ))
-                    RowButton(icon: "trash", hint: "Убрать") {
+                    RowButton(icon: "trash", hint: t("Remove")) {
                         withAnimation(.easeOut(duration: 0.2)) { connections.remove(at: index) }
                         Connections.save(connections)
                     }
@@ -1483,19 +1906,19 @@ private struct ConnectionsPage: View {
     private func status(of connection: Connection) -> String {
         let host = URL(string: connection.url)?.host ?? connection.url
         switch health[connection.id] {
-        case .checking: return "\(host) · проверяю…"
-        case .ok: return "\(host) · отвечает"
-        case .rejected: return "\(host) · токен отклонён"
-        case .silent: return "\(host) · не отвечает"
+        case .checking: return host + " · " + t("checking…")
+        case .ok: return host + " · " + t("responding")
+        case .rejected: return host + " · " + t("token rejected")
+        case .silent: return host + " · " + t("not responding")
         case nil: return host
         }
     }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 8) {
-            field("Название, например Мой CRM", text: $name)
-            field("Адрес MCP-сервера, https://…", text: $url)
-            SecureField("Токен, если сервер его просит", text: $token)
+            field(t("Name, for example My CRM"), text: $name)
+            field(t("MCP server address, https://…"), text: $url)
+            SecureField(t("Token, if the server asks for one"), text: $token)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .padding(.horizontal, 12)
@@ -1503,8 +1926,8 @@ private struct ConnectionsPage: View {
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             if let problem { Text(problem).font(.system(size: 11.5)).foregroundStyle(Color(red: 1, green: 0.62, blue: 0.55)) }
             HStack(spacing: 6) {
-                Button("Подключить", action: add).buttonStyle(ChipStyle(isOn: true)).disabled(!canAdd).opacity(canAdd ? 1 : 0.4)
-                Button("Отмена") { withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { isAdding = false } }
+                Button(t("Connect"), action: add).buttonStyle(ChipStyle(isOn: true)).disabled(!canAdd).opacity(canAdd ? 1 : 0.4)
+                Button(t("Cancel")) { withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { isAdding = false } }
                     .buttonStyle(ChipStyle())
             }
             .padding(.top, 2)
@@ -1518,10 +1941,10 @@ private struct ConnectionsPage: View {
     /// What is wrong with the form as it stands, in words; nil when it can be saved.
     private var problem: String? {
         let address = url.trimmingCharacters(in: .whitespaces)
-        if !address.isEmpty, !address.hasPrefix("https://") { return "Адрес должен начинаться с https://" }
+        if !address.isEmpty, !address.hasPrefix("https://") { return t("The address must start with https://") }
         let id = Connections.identifier(for: name)
         if !name.isEmpty, connections.contains(where: { Connections.identifier(for: $0.name) == id }) {
-            return "Подключение с таким названием уже есть"
+            return t("A connection with this name already exists")
         }
         return nil
     }
@@ -1570,13 +1993,13 @@ private struct ConnectionsPage: View {
         guard let composio = model.apps, busy == nil else { return }
         let before = accounts.filter { $0.app == app }.count
         busy = app
-        notice = "Прошу ссылку для входа…"
+        notice = t("Asking for a sign-in link…")
         Task { @MainActor in
             do {
                 let link = try await composio.link(toolkit: app)
                 log("composio: opening the sign-in page for \(app)")
                 NSWorkspace.shared.open(link)
-                notice = "Открыл вход в браузере. Войди там, аккаунт появится здесь сам."
+                notice = t("Sign-in is open in the browser. Sign in there and the account shows up here.")
             } catch {
                 log("composio: no sign-in link for \(app): \(error.localizedDescription)")
                 notice = error.localizedDescription
@@ -1599,7 +2022,7 @@ private struct ConnectionsPage: View {
             do {
                 try await composio.disconnect(account)
                 withAnimation(.easeOut(duration: 0.2)) { accounts.removeAll { $0.id == account.id } }
-                notice = "Отключил \(account.address)."
+                notice = t("Disconnected %@.", account.address)
             } catch {
                 notice = error.localizedDescription
             }

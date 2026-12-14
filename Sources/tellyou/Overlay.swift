@@ -573,8 +573,14 @@ final class Overlay {
             let hostingView = NSHostingView(rootView: BuddyView(screenFrame: screen.frame, model: model))
             // Without this the notch's safe area shifts everything drawn on a MacBook screen.
             hostingView.safeAreaRegions = []
+            // The drawing is the size of the screen; it must not stretch the window back to it.
+            hostingView.sizingOptions = []
             window.contentView = hostingView
-            window.setFrame(screen.frame, display: true)
+            // One point narrower than the screen: macOS takes a window that covers the whole screen
+            // for a full-screen one and stops drawing the other windows in Mission Control's desktops.
+            var frame = screen.frame
+            frame.size.width -= 1
+            window.setFrame(frame, display: true)
             window.orderFrontRegardless()
             return window
         }
@@ -898,10 +904,10 @@ private struct BuddyView: View {
         // What it is doing comes first: a lookup, then a thought, whatever the voice is at.
         if let action = model.action {
             switch (action.kind, action.subject) {
-            case (.search, let query?): return (query, true, false, "magnifyingglass", "Ищу")
-            case (.read, let site?): return (site, true, false, "globe", "Читаю")
-            case (.service, let name?): return (name, true, false, "puzzlepiece.extension", "Смотрю в")
-            default: return ("Ищу в интернете…", true, false, "magnifyingglass", nil)
+            case (.search, let query?): return (query, true, false, "magnifyingglass", t("Searching"))
+            case (.read, let site?): return (site, true, false, "globe", t("Reading"))
+            case (.service, let name?): return (name, true, false, "puzzlepiece.extension", t("Looking in"))
+            default: return (t("Searching the web…"), true, false, "magnifyingglass", nil)
             }
         }
         if let thought = model.thought { return (thought, true, false, nil, nil) }
@@ -1397,7 +1403,7 @@ private struct Note: View {
                     Image(systemName: isCopied ? "checkmark" : "square.on.square")
                         .font(.system(size: 10, weight: .semibold))
                         .contentTransition(.symbolEffect(.replace))
-                    Text(isCopied ? "Скопировано" : "Копировать")
+                    Text(isCopied ? t("Copied") : t("Copy"))
                         .font(.system(size: 11, weight: .medium))
                         .contentTransition(.opacity)
                 }

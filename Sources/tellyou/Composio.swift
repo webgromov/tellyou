@@ -57,7 +57,7 @@ final class Composio: @unchecked Sendable {
         let changes = Self.changes(slug, arguments)
         if !changes.isEmpty {
             let shown = changes.joined(separator: "\n\n")
-            let agreed = await Approvals.shared.ask(shown, why: "Действие в подключённом приложении", title: "Выполнить действие?")
+            let agreed = await Approvals.shared.ask(shown, why: t("An action in a connected app"), title: t("Do this?"))
             log("composio: the user \(agreed ? "allowed" : "declined"): \(changes.map { $0.prefix(60) }.joined(separator: "; "))")
             guard agreed else { return ("The user declined this action. Do not ask again; go on without it or stop.", true) }
         }
@@ -137,10 +137,10 @@ final class Composio: @unchecked Sendable {
 
     /// The page where the user signs in to an app, e.g. "gmail" or "googlecalendar".
     func link(toolkit: String) async throws -> URL {
-        guard let sessionId else { throw problem("Composio ещё не подключился") }
+        guard let sessionId else { throw problem(t("Composio has not connected yet")) }
         let reply = try await call("/\(sessionId)/link", body: ["toolkit": toolkit])
         guard let address = reply["redirect_url"] as? String, let url = URL(string: address) else {
-            throw problem("Composio не дал ссылку для \(toolkit)")
+            throw problem(t("Composio gave no sign-in link for %@", toolkit))
         }
         return url
     }
@@ -234,7 +234,7 @@ final class Composio: @unchecked Sendable {
     }
 
     private func list(_ query: String, skipping: Set<String> = []) async throws -> (apps: [App], next: String?) {
-        guard let sessionId else { throw problem("Composio ещё не подключился") }
+        guard let sessionId else { throw problem(t("Composio has not connected yet")) }
         let reply = try await call("/\(sessionId)/toolkits?limit=50" + query, body: nil)
         let found = (reply["items"] as? [[String: Any]] ?? []).compactMap { item -> App? in
             guard let slug = item["slug"] as? String, !skipping.contains(slug), item["is_no_auth"] as? Bool != true else { return nil }
@@ -250,7 +250,7 @@ final class Composio: @unchecked Sendable {
     /// "GMAIL_FETCH_EMAILS" -> "Gmail", for the companion's bubble.
     static func appName(of slug: String) -> String {
         let head = slug.split(separator: "_").first.map(String.init) ?? slug
-        return head == "COMPOSIO" ? "приложения" : head.capitalized
+        return head == "COMPOSIO" ? t("apps") : head.capitalized
     }
 
     private static let root = "https://backend.composio.dev/api/v3.1"

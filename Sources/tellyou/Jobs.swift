@@ -10,7 +10,7 @@ final class Job: ObservableObject, Identifiable {
     let goal: String
     @Published var state = State.working
     /// What it is doing right now, or what it needs, in a line.
-    @Published var step = "Начинаю…"
+    @Published var step = t("Starting…")
     @Published var result = ""
     /// The page where the user does their part, when the job handed a step back.
     @Published var link: URL?
@@ -61,7 +61,7 @@ final class JobCenter: ObservableObject {
     func stop(_ job: Job) {
         job.runner?.cancel()
         job.state = .stopped
-        job.step = "Остановлено"
+        job.step = t("Stopped")
     }
 
     /// Goes on after a pause: the user did their part, or said to continue.
@@ -130,7 +130,7 @@ final class JobCenter: ObservableObject {
                     }
                 }
                 job.state = .yourTurn
-                job.step = "Работаю уже долго. Продолжать?"
+                job.step = t("This is taking a while. Keep going?")
                 onReturn(job)
             } catch is CancellationError {
             } catch {
@@ -151,7 +151,7 @@ final class JobCenter: ObservableObject {
             job.result = text.replacing(#/\[TURN:[^\]]*\]/#, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
         } else {
             job.state = .done
-            job.step = "Готово"
+            job.step = t("Done")
             job.result = text
         }
         log("job \(job.name) \(job.state == .done ? "done" : "hands a step back"): \(text.prefix(300))")

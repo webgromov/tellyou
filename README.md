@@ -1,78 +1,99 @@
 <p align="center">
-  <img src="assets/logo.png" width="128" alt="tellyou logo">
+  <img src="assets/brand/icon-256.png" width="112" alt="tellyou logo">
 </p>
 
-# tellyou
+<h1 align="center">tellyou</h1>
 
-An open-source voice companion for macOS that sees your screen. Hold a hotkey or say "tellyou", ask out loud, and it answers by voice while pointing at things on the screen. Ask it to act and it clicks and types the steps itself.
+<p align="center">
+  <b>An open-source voice companion for macOS that sees your screen.</b><br>
+  Ask out loud. It answers by voice, points at things on the screen, and does the steps for you.
+</p>
 
-You choose the model: Claude, OpenAI, Gemini, OpenRouter and other hosted APIs, or a model running on your own Mac through Ollama or LM Studio. Your keys stay in one file on your machine.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-a370ff" alt="Apache 2.0"></a>
+  <img src="https://img.shields.io/badge/macOS-14.2%2B-black" alt="macOS 14.2+">
+  <img src="https://img.shields.io/badge/Swift-native-orange" alt="Swift">
+  <img src="https://img.shields.io/badge/languages-15-blue" alt="15 languages">
+</p>
 
-Native Swift, no Electron. macOS 14.2 or later.
+<p align="center">
+  <img src="docs/panel-home.png" width="430" alt="The ask panel under the notch">
+</p>
 
-## Contents
+You choose every part of it: the model that answers, the service that hears you and the voice that speaks. Hosted APIs, or everything on your own Mac. Your keys stay in one file on your machine. There is no tellyou server and no telemetry.
 
-- [What it does](#what-it-does)
-- [Quick start](#quick-start)
-- [Choosing a model](#choosing-a-model)
-- [Using it](#using-it)
-- [What leaves your Mac](#what-leaves-your-mac)
-- [Safety](#safety)
-- [Configuration reference](#configuration-reference)
-- [Limitations](#limitations)
-- [Roadmap](#roadmap)
-- [License](#license)
+## 📖 Contents
 
-## What it does
+- [✨ What it does](#-what-it-does)
+- [🚀 Quick start](#-quick-start)
+- [🎛 Make it yours](#-make-it-yours)
+- [🎙 Using it](#-using-it)
+- [🌍 Languages](#-languages)
+- [🔒 What leaves your Mac](#-what-leaves-your-mac)
+- [🛡 Safety](#-safety)
+- [⚙️ Configuration reference](#️-configuration-reference)
+- [🧩 How it works](#-how-it-works)
+- [🚧 Limitations](#-limitations)
+- [🗺 Roadmap](#-roadmap)
+- [🤝 Contributing](#-contributing)
+- [👤 Author](#-author)
+- [📄 License](#-license)
 
-- **Listens two ways** - hold `ctrl + option` and talk, or say "tellyou, ..." hands-free.
-- **Sees the screen** - every question goes to the model together with a screenshot of the display under the cursor.
-- **Answers by voice** - the answer is streamed and spoken sentence by sentence, with captions at the bottom of the screen.
-- **Points at things** - boxes, pointers and labels are drawn over the real UI while it talks. A click on a marked element counts as that step done.
-- **Does the steps itself** - clicks, keys, drags and app quitting, when you ask it to act. `esc` stops it.
-- **Keeps the talk open** - after an answer it listens for 2 minutes without the name, and you can interrupt it by name while it speaks.
-- **Notes** - shortcuts and step lists land in a small card in the corner, with a copy button.
-- **Remembers** - what you ask it to keep goes to a plain file, `~/.config/tellyou/memory.md`.
-- **Notch panel** - chat, memory, connections, model and settings live in a panel under the notch.
+## ✨ What it does
+
+| | |
+| --- | --- |
+| 🎙 **Listens two ways** | Hold `ctrl + option` and talk, or say "tellyou, ..." hands-free |
+| 👀 **Sees the screen** | Every question goes to the model with a screenshot of the display under the cursor |
+| 🔊 **Answers by voice** | Streamed and spoken sentence by sentence, with captions at the bottom of the screen |
+| 👉 **Points at things** | Boxes, pointers and labels are drawn over the real UI while it talks |
+| 🖱 **Does the steps itself** | Clicks, keys and drags when you ask it to act. `esc` stops it |
+| 💬 **Keeps the talk open** | After an answer it listens for 2 minutes without the name |
+| 📝 **Leaves notes** | Shortcuts and step lists land in a small card with a copy button |
+| 🧠 **Remembers** | What you ask it to keep goes to a plain file, `~/.config/tellyou/memory.md` |
 
 With Claude as the model it also:
 
-- **Looks things up** - web search and web fetch.
-- **Uses your apps** - mail, calendar, tasks and others through Composio, and your own MCP servers.
-- **Runs terminal commands** - read-only ones at once, the rest after a confirmation.
-- **Works in the background** - long jobs ("sort my inbox") run while you do something else.
+| | |
+| --- | --- |
+| 🌐 **Looks things up** | Web search and web fetch |
+| 📬 **Uses your apps** | Mail, calendar, tasks and others through Composio, plus your own MCP servers |
+| 💻 **Runs terminal commands** | Read-only ones at once, the rest after a confirmation |
+| ⏳ **Works in the background** | Long jobs ("sort my inbox") run while you do something else |
 
-## Quick start
+## 🚀 Quick start
 
-You need the Swift toolchain (Xcode or Command Line Tools) and an [Inworld](https://inworld.ai) key for speech.
+You need macOS 14.2 or later and the Swift toolchain (Xcode or Command Line Tools).
 
 ```bash
 git clone https://github.com/webgromov/tellyou.git
 cd tellyou
-mkdir -p ~/.config/tellyou
-cat > ~/.config/tellyou/config.json <<'EOF'
-{
-  "inworldApiKey": "YOUR_INWORLD_KEY",
-  "voiceId": "YOUR_INWORLD_VOICE_ID",
-  "anthropicApiKey": "YOUR_ANTHROPIC_KEY"
-}
-EOF
-chmod 600 ~/.config/tellyou/config.json
 ./build.sh
 open build/tellyou.app
 ```
 
-On first launch macOS asks for the microphone, speech recognition, screen recording and accessibility. Grant them in the notch panel (hover the notch, open the settings tab), then relaunch once after screen recording.
+Then:
 
-No Anthropic key? Leave `anthropicApiKey` out, launch, and pick another model in the panel: see below.
+1. **Grant permissions.** Hover the notch, open the settings tab and grant microphone, screen recording and accessibility. Relaunch once after screen recording.
+2. **Pick a model.** Open the **Engine** tab (the chip icon), choose a provider, paste its key, press **List**, choose a model, press **Apply**.
+3. **Ask.** Hold `ctrl + option`, say "what is on my screen?", release.
 
-## Choosing a model
+Out of the box speech runs on the Mac itself: no speech key is needed. For a better voice and better recognition add a speech service in the same tab.
 
-Hover the notch and open the **Model** tab (the chip icon). Pick a provider, paste its key, press **Список** to load its models, choose one, press **Применить**. The change takes effect on the next question, no restart.
+## 🎛 Make it yours
+
+Everything is set in the **Engine** tab of the notch panel and takes effect on the next question, no restart.
+
+<p align="center">
+  <img src="docs/panel-engine.png" width="400" alt="Engine tab: the answering model">
+  <img src="docs/panel-voice.png" width="400" alt="Engine tab: the voice">
+</p>
+
+### 🧠 Answers: the model
 
 | Provider | Key | Notes |
 | --- | --- | --- |
-| Claude | [console.anthropic.com](https://console.anthropic.com) | Default. The only one with web search, connected apps, terminal and background jobs |
+| Claude | [console.anthropic.com](https://console.anthropic.com) | The only one with web search, connected apps, terminal and background jobs |
 | OpenAI | [platform.openai.com](https://platform.openai.com) | |
 | Gemini | [aistudio.google.com](https://aistudio.google.com) | Through Google's OpenAI-compatible endpoint |
 | OpenRouter | [openrouter.ai](https://openrouter.ai) | One key for many models |
@@ -81,17 +102,51 @@ Hover the notch and open the **Model** tab (the chip icon). Pick a provider, pas
 | LM Studio | none | Runs on your Mac. Start its local server first |
 | Custom address | optional | Any server that speaks the OpenAI chat completions API |
 
+Also here:
+
+- **Fast** - a second, quicker model that watches what you do after an answer. Claude Haiku by default with Claude, otherwise the main model.
+- **Depth** - how much Claude thinks before answering: Quick, Medium or Deep.
+
 Pick a model that accepts images: tellyou sends a screenshot with every question, and a text-only model will fail or answer blind.
 
 Local models with Ollama:
 
 1. Install [Ollama](https://ollama.com) and start it.
-2. In the Model tab choose **Ollama**, type a vision model's name (for example `gemma3`) and press **Скачать**.
-3. When the download ends, press **Применить**.
+2. In the Engine tab choose **Ollama**, type a vision model's name (for example `gemma3`) and press **Download**.
+3. When the download ends, press **Apply**.
 
 Small local models are noticeably worse at naming exact places on the screen, so marks may land off target.
 
-## Using it
+### 👂 Hearing: speech to text
+
+| Option | Key | Notes |
+| --- | --- | --- |
+| This Mac | none | Apple's recogniser, on the device where the language allows it. The default without a speech key |
+| Inworld | [inworld.ai](https://inworld.ai) | The service the project was built with |
+| OpenAI API | optional | Any server with `/audio/transcriptions`: OpenAI, Groq, your own Whisper |
+
+### 🔊 Voice: text to speech
+
+| Option | Key | Notes |
+| --- | --- | --- |
+| This Mac | none | Voices of macOS, picked from a list |
+| Inworld | [inworld.ai](https://inworld.ai) | Stock voices for all 15 languages, cloned voices work too |
+| OpenAI API | optional | Any server with `/audio/speech` |
+
+In Settings you pick a **Male** or **Female** voice. A separate switch, **Uncensored speech**, turns the assistant into a laid-back, sarcastic friend who swears. It is off by default.
+
+Each voice has a stock choice per language and can be replaced with any voice of your service, and uncensored speech can have a voice of its own. **Listen** plays the voice before you save it. Pace is set in the same place.
+
+### 🔌 Apps and behaviour
+
+- **Apps** (Engine tab) - a [Composio](https://composio.dev) key for mail, calendar, tasks and other apps. Your own MCP servers are added on the Connections tab.
+- **Settings tab** - language, voice, captions, how long it keeps listening after an answer, when the microphone is released, and the "tellyou" name listener.
+
+<p align="center">
+  <img src="docs/panel-settings.png" width="400" alt="Settings tab">
+</p>
+
+## 🎙 Using it
 
 | Action | How |
 | --- | --- |
@@ -103,18 +158,24 @@ Small local models are noticeably worse at naming exact places on the screen, so
 
 While it drives the computer the cursor turns into a small computer in a ring. Moving the mouse yourself takes control back.
 
-After 15 minutes without use the name listener lets the microphone go. The hotkey turns it back on.
+## 🌍 Languages
 
-## What leaves your Mac
+English first, plus 14 more: Spanish, German, French, Portuguese, Italian, Dutch, Polish, Turkish, Ukrainian, Russian, Japanese, Korean, Chinese and Hindi.
+
+One setting switches the panel, the language of the answers and the stock voice. If you ask in another language, it answers in that one.
+
+Translations live in [`Languages/`](Languages): one JSON file per language, keyed by the English text. To add a language, copy `en.json`, translate the values, and add one line to [`Lang.swift`](Sources/tellyou/Lang.swift). The translations were machine-made: fixes from native speakers are very welcome.
+
+## 🔒 What leaves your Mac
 
 - **To the model provider you chose** - your question as text, a screenshot of the display under the cursor, the names of on-screen controls, and the recent conversation. With Ollama or LM Studio this stays on your Mac.
-- **To Inworld** - the audio of your question for speech to text, and the answer text for text to speech. This is not optional yet.
+- **To the speech service you chose** - the audio of your question and the text of the answer. With "This Mac" for hearing and voice, speech is handled by macOS.
 - **To Composio and your MCP servers** - only when the model uses a connected app.
-- **Nowhere** - listening for the name is done by the on-device speech recogniser. A few seconds of audio go to Inworld only to confirm a name that sounded close.
+- **Nowhere** - listening for the name is done by the on-device speech recogniser. A few seconds of audio go to your speech service only to confirm a name that sounded close.
 
 Keys live in `~/.config/tellyou/config.json` with mode 600. There is no telemetry and no tellyou server.
 
-## Safety
+## 🛡 Safety
 
 tellyou can act on your computer, so a few things always wait for your yes in the notch panel:
 
@@ -127,55 +188,75 @@ Some things are never done: `sudo`, disk erasing, reading key files, `curl | sh`
 
 This is a personal project, not an audited product. Read [Shell.swift](Sources/tellyou/Shell.swift) and [Pipeline.swift](Sources/tellyou/Pipeline.swift) before trusting it with anything important.
 
-## Configuration reference
+## ⚙️ Configuration reference
 
-`~/.config/tellyou/config.json`:
+The panel writes everything to `~/.config/tellyou/config.json`. You can edit it by hand too: it is read on every use.
 
-| Key | Required | Meaning |
-| --- | --- | --- |
-| `inworldApiKey` | yes | Speech to text and text to speech |
-| `voiceId` | yes | The Inworld voice that speaks |
-| `anthropicApiKey` | for Claude | Written by the Model tab too |
-| `provider`, `model`, `baseURL`, `keys` | no | Written by the Model tab: the chosen provider, model, custom address and other providers' keys |
-| `composioApiKey` | no | Your apps through [Composio](https://composio.dev) |
-| `captions` | no | `false` hides the captions |
-| `gopnikVoiceId` | no | A second voice for the alternative speaking style |
+| Key | Meaning |
+| --- | --- |
+| `provider`, `model`, `baseURL` | The answering model and, for a custom provider, its address |
+| `anthropicApiKey`, `keys` | The Claude key and the keys of other model providers |
+| `fastModel` | The quick model that watches what you do after an answer |
+| `effort` | `low`, `medium` or `high`: how much Claude thinks |
+| `stt` | Hearing: `provider` (`apple`, `inworld`, `openai`), `base`, `key`, `model`, `language` |
+| `tts` | Voice: `provider`, `base`, `key`, `model`, `speed`, and `voices` by language and kind (`male`, `female`, `unfiltered`) |
+| `inworldApiKey` | The Inworld key, shared by hearing and voice |
+| `composioApiKey` | Your apps through Composio |
 
-Other files: `memory.md` (what it remembers) and `connections.json` (your MCP servers) in the same folder, and the log at `~/Library/Logs/tellyou.log`.
+Other files in the same folder: `memory.md` (what it remembers) and `connections.json` (your MCP servers). The log is at `~/Library/Logs/tellyou.log`.
 
 Environment switches for debugging: `TELLYOU_WAKELOG=1` (log everything the name listener hears), `TELLYOU_SETTINGS=1` (open the panel at launch), `TELLYOU_ASK="question"` (ask at launch).
 
-## How it works
+## 🧩 How it works
 
 ```
-hotkey or name -> Inworld STT + screenshot -> model (streamed) -> Inworld TTS -> marks and steps on screen
+hotkey or name -> speech to text + screenshot -> model (streamed) -> text to speech -> marks and steps on screen
 ```
 
 - The name is caught by the on-device recogniser, then checked against a transcript of the last seconds, so look-alikes don't wake it.
 - On speakers echo cancellation is on, so it does not hear its own voice. With Bluetooth headphones it listens through the Mac's own microphone.
 - The model answers in text with inline tags such as `[BOX:x1,y1,x2,y2:label]`; tellyou draws them and, when asked to act, performs them.
 
-## Limitations
+| File | What is in it |
+| --- | --- |
+| [`Pipeline.swift`](Sources/tellyou/Pipeline.swift) | The loop: question, screenshot, answer, voice, marks, actions |
+| [`Claude.swift`](Sources/tellyou/Claude.swift) | The prompt, the Claude request with tools, the parser of the answer's tags |
+| [`Model.swift`](Sources/tellyou/Model.swift) | Model providers and the OpenAI-style request |
+| [`Speech.swift`](Sources/tellyou/Speech.swift) | Hearing and voice providers |
+| [`Wake.swift`](Sources/tellyou/Wake.swift) | The "tellyou" name listener and the open talk |
+| [`Overlay.swift`](Sources/tellyou/Overlay.swift) | The companion cursor and everything drawn on the screen |
+| [`SettingsPanel.swift`](Sources/tellyou/SettingsPanel.swift) | The notch panel |
+| [`Shell.swift`](Sources/tellyou/Shell.swift) | Terminal commands and what is never run |
 
-- The interface is in Russian. Questions can be asked in any language the speech service recognises.
-- Speech needs Inworld. There is no local speech to text or text to speech yet.
+## 🚧 Limitations
+
 - Models other than Claude get no tools: no web, no connected apps, no terminal, no background jobs.
-- Built and tested on one machine, mostly in DaVinci Resolve. No tests, no signed releases: the build is signed ad hoc.
+- The name "tellyou" is listened for by an English recogniser, whatever language you speak after it.
+- The on-device speech options are less accurate and less natural than a cloud service.
+- Built and tested on one machine, mostly in DaVinci Resolve. No automated tests, no signed releases: the build is signed ad hoc.
 - It works in a loop of screenshot, answer, action. It is not a live video agent and will not be as fast as one.
 
-## Roadmap
+## 🗺 Roadmap
 
-- Speech providers of your choice, including on-device speech to text and text to speech
-- Interface in English and other languages
 - Tools for OpenAI-compatible models
 - Sign in with a provider account where the provider allows it
 - A signed build with updates
+- More speech providers
 
-## Contributing
+## 🤝 Contributing
 
-Issues and pull requests are welcome. The code has no dependencies beyond the system frameworks: `swift build` is all it takes. Please describe how you checked your change on a real Mac, since there are no automated tests.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). The code has no dependencies beyond the system frameworks: `./build.sh` is all it takes.
 
-## License
+## 👤 Author
+
+Made by **Alex Gromov**.
+
+- GitHub: [@webgromov](https://github.com/webgromov)
+- Site: [gromov.live](https://gromov.live)
+
+If tellyou is useful to you, a star on the repository helps other people find it.
+
+## 📄 License
 
 [Apache License 2.0](LICENSE). The name "tellyou" and the logo are not covered by the license: forks should use their own name and mark.
 

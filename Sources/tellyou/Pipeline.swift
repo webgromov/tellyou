@@ -11,8 +11,7 @@ final class Pipeline {
     private(set) var apps: Composio?
     /// The request being heard came after the name, not with the hotkey held.
     private var isHearingName = false
-    private let stt: InworldSTT
-    private let speaker: InworldSpeaker
+    private let speaker = Speaker()
     private let claude: ClaudeClient
 
     private var history: [Exchange] = []
@@ -27,7 +26,7 @@ final class Pipeline {
     private var clickedWhileAnswering: Mark?
     private var cardCount = 0
     private var bubbleCount = 0
-    private let showsCaptions: Bool
+    private var showsCaptions: Bool { Config.captions }
 
     // Watching what the user does after an answer, to react to it.
     private var actions: [(what: String, at: CGPoint, from: CGPoint?)] = []
@@ -50,19 +49,16 @@ final class Pipeline {
     private var speakingReply = 0
     private var speech: Task<Void, Error>?
 
-    init(config: Config) {
-        stt = InworldSTT(apiKey: config.inworldApiKey)
-        speaker = InworldSpeaker(apiKey: config.inworldApiKey, voiceId: config.voiceId)
-        if let voice = config.gopnikVoiceId { speaker.gopnikVoiceId = voice }
+    init() {
         var client = ClaudeClient()
-        if let key = config.composioApiKey, !key.isEmpty {
+        let key = Config.string("composioApiKey")
+        if !key.isEmpty {
             let composio = Composio(apiKey: key)
             client.composio = composio
             apps = composio
             Task { await composio.prepare() }
         }
         claude = client
-        showsCaptions = config.captions ?? true
         JobCenter.shared.composio = apps
         JobCenter.shared.onReturn = { [weak self] job in self?.jobReturned(job) }
 
@@ -78,7 +74,7 @@ final class Pipeline {
             log("the user's hand took the controls")
             self.tookOver = true
             self.isDriving = false
-            self.overlay.say("Ок, управление у тебя")
+            self.overlay.say(t("OK, you have the controls"))
         }
 
         overlay.onClicked = { [weak self] mark, allDone in
@@ -87,7 +83,7 @@ final class Pipeline {
         wake.onWake = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() ?? false } }
         speaker.shared = { [wake] in wake.isRunning && wake.sharesVoice ? wake.voicePlayer : nil }
         wake.onTalk = { [weak self] _ in MainActor.assumeIsolated { self.map { $0.onPhase?($0.overlay.model.phase) } } }
-        wake.confirm = { [stt] wav in try? await stt.transcribe(wav: wav) }
+        wake.confirm = { wav in try? await Ear.current.transcribe(wav: wav) }
         wake.isBusy = { [weak self] in
             MainActor.assumeIsolated { self.map { $0.overlay.model.phase != .idle || $0.isDriving } ?? false }
         }
@@ -114,8 +110,8 @@ final class Pipeline {
                 guard let self, self.wantsName, self.wake.isRunning else { return }
                 if self.overlay.model.phase != .idle || self.isDriving || self.isHearingName || self.wake.isTalkOpen {
                     self.lastUsed = Date()
-                } else if Date().timeIntervalSince(self.lastUsed) > 15 * 60 {
-                    log("wake: not used for 15 minutes, the microphone is off until the hotkey")
+                } else if Config.napMinutes > 0, Date().timeIntervalSince(self.lastUsed) > Config.napMinutes * 60 {
+                    log("wake: not used for \(Int(Config.napMinutes)) minutes, the microphone is off until the hotkey")
                     self.wake.stop()
                 }
             }
@@ -163,7 +159,7 @@ final class Pipeline {
         currentTask = Task {
             do {
                 async let screenshotTask = ScreenCapture.captureCursorScreen()
-                async let questionTask = stt.transcribe(wav: wav)
+                async let questionTask = Ear.current.transcribe(wav: wav)
                 let (screenshot, heard) = try await (screenshotTask, questionTask)
                 let question = afterName ? WakeListener.afterName(heard) : WakeListener.withoutLeadingName(heard)
                 log("question: \(question)")
@@ -376,7 +372,7 @@ final class Pipeline {
                     speakingReply = reply
                     isFirst = false
                 }
-                let seconds = pcm.map(InworldSpeaker.duration) ?? 0
+                let seconds = pcm.map(Speaker.duration) ?? 0
                 show(piece.parsed, during: seconds, screenshot: screenshot, reply: reply)
                 if showsCaptions, pcm != nil {
                     let caption = piece.parsed.spokenText.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -439,8 +435,7 @@ final class Pipeline {
                         full += " "
                     } else if full.isEmpty, !saidWait {
                         // It went to look without a word: the app says the waiting phrase for it.
-                        let isRussian = question.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) }
-                        submit(isRussian ? "Секунду, уточню." : "One moment, let me check.")
+                                                submit(t("One moment, let me check."))
                         isFirstPiece = false
                     }
                     saidWait = true
@@ -707,7 +702,7 @@ final class Pipeline {
     /// The second argument is where to show them: a top left corner in global coordinates.
     var onSuggestions: (([String], CGPoint?) -> Void)?
 
-    static let driveLabel = "Сделай за меня"
+    static let driveLabel = t("Do it for me")
     /// The companion clicks and types the steps itself; esc ends it.
     private(set) var isDriving = false {
         didSet {
@@ -724,9 +719,9 @@ final class Pipeline {
     private func jobReturned(_ job: Job) {
         let gist: String
         switch job.state {
-        case .done: gist = job.result.split(whereSeparator: \.isNewline).first.map(String.init) ?? "Готово"
-        case .yourTurn: gist = "\(job.name): нужен ты. \(job.step)"
-        default: gist = "\(job.name): не получилось. \(job.step)"
+        case .done: gist = job.result.split(whereSeparator: \.isNewline).first.map(String.init) ?? t("Done")
+        case .yourTurn: gist = t("%@: your turn. %@", job.name, job.step)
+        default: gist = t("%@: it did not work. %@", job.name, job.step)
         }
         overlay.wake()
         overlay.say(String(gist.prefix(140)))
@@ -806,7 +801,7 @@ final class Pipeline {
     private func runAsked(_ step: String) async {
         if let title = Mac.question(for: step) {
             let what = String(step.split(separator: ":", maxSplits: 1).last ?? "")
-            let agreed = await Approvals.shared.ask(what, why: "", title: title, yes: "Открыть")
+            let agreed = await Approvals.shared.ask(what, why: "", title: title, yes: t("Open"))
             log("\(step.prefix(5)) the user \(agreed ? "allowed" : "declined"): \(what)")
             guard agreed else { return }
         }
@@ -909,7 +904,7 @@ final class Pipeline {
                         return
                     }
                     var agreed = false
-                    if place != "password" { agreed = await Approvals.shared.ask(text, why: "Напечатать это в \(place)", title: "Напечатать команду?", yes: "Напечатать") }
+                    if place != "password" { agreed = await Approvals.shared.ask(text, why: t("Type this in %@", place), title: t("Type this command?"), yes: t("Type")) }
                     log("typing in \(place): the user \(agreed ? "allowed" : "declined"): \(text)")
                     guard agreed else { stopDriving(by: "the user's no"); return }
                     typedWithYes = true
@@ -927,7 +922,7 @@ final class Pipeline {
                     || (modifiers == .maskCommand && [49, 48].contains(pressed.key ?? 0))
                 if !harmless, !(isReturn && typedWithYes), let place = commandPlace() {
                     var agreed = false
-                    if place != "password" { agreed = await Approvals.shared.ask(key, why: "Нажать это в \(place)", title: "Нажать клавишу?", yes: "Нажать") }
+                    if place != "password" { agreed = await Approvals.shared.ask(key, why: t("Press this in %@", place), title: t("Press this key?"), yes: t("Press")) }
                     log("key \(key) in \(place): the user \(agreed ? "allowed" : "declined")")
                     guard agreed else { stopDriving(by: "the user's no"); return }
                 }
@@ -1005,7 +1000,7 @@ final class Pipeline {
         let steps: [(Double, () -> Void)] = [
             (2, { self.overlay.model.phase = .listening; self.overlay.model.audioLevel = 0.25 }),
             (4, { self.overlay.model.phase = .thinking; self.overlay.model.thought = "Checking which panel the Clone Tool button opens before I press it" }),
-            (6, { self.overlay.model.phase = .speaking; self.overlay.say("B - лезвие. Кликни по клипу там, где нужен разрез, потом A") }),
+            (6, { self.overlay.model.phase = .speaking; self.overlay.say("B is the blade. Click the clip where the cut goes, then A") }),
             (8, { self.overlay.model.phase = .idle; self.overlay.model.isDriving = true }),
             (10, { self.overlay.model.isDriving = false }),
         ]
@@ -1106,14 +1101,14 @@ final class Pipeline {
     func showDemo() {
         let frame = NSScreen.main!.frame
         for (index, mark) in [
-            Mark(shape: .box(CGRect(x: 100, y: 200, width: 300, height: 100)), label: "Маленькая рамка", step: 1),
-            Mark(shape: .box(CGRect(x: 500, y: 150, width: 600, height: 400)), label: "Большая панель", step: 2),
-            Mark(shape: .point(CGPoint(x: 300, y: 500)), label: "Кнопка тут", step: 3),
-            Mark(shape: .highlight(CGRect(x: 900, y: 700, width: 300, height: 30)), label: "Важная строка", step: 4),
-            Mark(shape: .circle(CGRect(x: 1180, y: 250, width: 200, height: 120)), label: "Смотри сюда", step: 6),
-            Mark(shape: .line(from: CGPoint(x: 700, y: 620), to: CGPoint(x: 1000, y: 620)), label: "Точка реза", step: 7),
-            Mark(shape: .card(CGPoint(x: 1150, y: 430)), label: "Разрезать клип|Нажми Cmd+B, когда playhead стоит на нужном кадре.", step: nil),
-            Mark(shape: .arrow(from: CGPoint(x: 200, y: 700), to: CGPoint(x: 600, y: 780)), label: "Тяни сюда", step: 5),
+            Mark(shape: .box(CGRect(x: 100, y: 200, width: 300, height: 100)), label: "Small frame", step: 1),
+            Mark(shape: .box(CGRect(x: 500, y: 150, width: 600, height: 400)), label: "Large panel", step: 2),
+            Mark(shape: .point(CGPoint(x: 300, y: 500)), label: "The button is here", step: 3),
+            Mark(shape: .highlight(CGRect(x: 900, y: 700, width: 300, height: 30)), label: "Important line", step: 4),
+            Mark(shape: .circle(CGRect(x: 1180, y: 250, width: 200, height: 120)), label: "Look here", step: 6),
+            Mark(shape: .line(from: CGPoint(x: 700, y: 620), to: CGPoint(x: 1000, y: 620)), label: "Cut point", step: 7),
+            Mark(shape: .card(CGPoint(x: 1150, y: 430)), label: "Cut the clip|Press Cmd+B when the playhead is on the frame you need.", step: nil),
+            Mark(shape: .arrow(from: CGPoint(x: 200, y: 700), to: CGPoint(x: 600, y: 780)), label: "Drag here", step: 5),
         ].enumerated() {
             var mark = mark
             mark.color = index

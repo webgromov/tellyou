@@ -77,7 +77,7 @@ final class Recorder {
         }
     }
 
-    static func wav(from pcm: Data) -> Data {
+    static func wav(from pcm: Data, sampleRate: Int = Recorder.sampleRate) -> Data {
         func bytes<T: FixedWidthInteger>(_ value: T) -> Data {
             withUnsafeBytes(of: value.littleEndian) { Data($0) }
         }
