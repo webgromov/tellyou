@@ -19,7 +19,10 @@ final class Recorder {
         lock.withLock { pcm = Data() }
 
         let input = engine.inputNode
-        let inputFormat = input.outputFormat(forBus: 0)
+        // In headphones the Mac's own microphone is used: theirs garbles speech (see WakeListener).
+        let inHeadphones = !WakeListener.playsThroughSpeakers()
+        if inHeadphones, let microphone = WakeListener.builtInMicrophone() { try? input.auAudioUnit.setDeviceID(microphone) }
+        let inputFormat = inHeadphones ? input.inputFormat(forBus: 0) : input.outputFormat(forBus: 0)
         converter = AVAudioConverter(from: inputFormat, to: targetFormat)
 
         input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in

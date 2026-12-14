@@ -86,7 +86,7 @@ final class Pipeline {
             self?.markClicked(mark, allDone: allDone)
         }
         wake.onWake = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() ?? false } }
-        speaker.shared = { [wake] in wake.isRunning ? wake.voicePlayer : nil }
+        speaker.shared = { [wake] in wake.isRunning && wake.sharesVoice ? wake.voicePlayer : nil }
         wake.onTalk = { [weak self] _ in MainActor.assumeIsolated { self.map { $0.onPhase?($0.overlay.model.phase) } } }
         wake.confirm = { [stt] wav in try? await stt.transcribe(wav: wav) }
         wake.isBusy = { [weak self] in
@@ -152,6 +152,7 @@ final class Pipeline {
         overlay.model.audioLevel = 0
         guard let wav else {
             overlay.model.phase = .idle
+            wake.keepTalk()
             return
         }
         answer(wav: wav, trail: [], afterName: true)
@@ -177,6 +178,15 @@ final class Pipeline {
                 }
                 guard !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     overlay.model.phase = .idle
+                    if afterName { wake.keepTalk() }
+                    return
+                }
+                // A lone word caught in the open talk, with no name, is a cough or a word to someone
+                // else far more often than a request: not worth a question to Claude.
+                if afterName, wake.wokeWithoutName, question.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).count < 2 {
+                    log("not a request, dropped: \(question)")
+                    overlay.model.phase = .idle
+                    wake.keepTalk()
                     return
                 }
                 wake.answered = true

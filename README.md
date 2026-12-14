@@ -12,7 +12,7 @@ Personal project, built for my own use. Native Swift, no Electron.
 - **Points at things** - boxes, pointers and labels are drawn over the real UI while it talks. A click on a marked element counts as that step done.
 - **Notes** - shortcuts and step lists land in a small card in the corner, with a copy button.
 - **Does the steps itself** - clicks, keys and app quitting, when you ask it to act. `esc` stops it.
-- **Keeps the talk open** - after an answer it listens for 25 seconds without the name, and you can interrupt it by name while it speaks.
+- **Keeps the talk open** - after an answer it listens for 2 minutes without the name, and you can interrupt it by name while it speaks.
 - **Lets the microphone go** - after 15 minutes without use the name listener turns off; the hotkey turns it back on.
 - **Runs terminal commands** - plain read-only ones run at once and without a shell, the rest ask for a confirmation in the notch panel, and a blocklist (sudo, disk erasing, key files, `curl | sh` and the like) is never run.
 - **Asks before it changes things** - sending, creating or deleting in a connected app, typing into a terminal, opening a program or a link that carries data all wait for a yes in the notch panel.

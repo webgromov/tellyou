@@ -586,7 +586,7 @@ private let accent = Color(red: 0.64, green: 0.44, blue: 1.0)
 private let ink = Color(red: 0.05, green: 0.04, blue: 0.09)
 private let restingRotation = -35.0
 // Below and to the left of the pointer, out of the way of what the pointer is on.
-private let cursorOffset = CGPoint(x: 6, y: 34)
+private let cursorOffset = CGPoint(x: 0, y: 34)
 
 private enum BuddyMode {
     case followingCursor, flying, pointing
@@ -1260,10 +1260,20 @@ private struct Reticle: View {
                     }
                     dot(2.4)
                 case .driving:
-                    // Hands on the controls: a filled core inside a turning cross.
-                    ring(8.5, opacity: 0.9)
-                    ticks(from: 5, to: 12, turn: 45 + time * 90)
-                    dot(3.6)
+                    // Hands on the controls: a computer in a dark disc with arcs turning round it.
+                    let disc = CGRect(x: center.x - 14, y: center.y - 14, width: 28, height: 28)
+                    context.fill(Path(ellipseIn: disc), with: .color(ink.opacity(0.9)))
+                    ring(14, opacity: 0.28, width: 1.6)
+                    ring(14, from: 20, to: 130, turn: time * 150, width: 2.2)
+                    ring(14, from: 200, to: 310, turn: time * 150, width: 2.2)
+                    let screen = CGRect(x: center.x - 7, y: center.y - 6.5, width: 14, height: 9.5)
+                    context.fill(Path(roundedRect: screen, cornerRadius: 2), with: .color(accent))
+                    var stand = Path()
+                    stand.move(to: CGPoint(x: center.x, y: center.y + 3))
+                    stand.addLine(to: CGPoint(x: center.x, y: center.y + 6))
+                    stand.move(to: CGPoint(x: center.x - 3.5, y: center.y + 6.5))
+                    stand.addLine(to: CGPoint(x: center.x + 3.5, y: center.y + 6.5))
+                    context.stroke(stand, with: .color(accent), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
                 }
             }
             .shadow(color: accent.opacity(form == .idle ? 0.35 : 0.75), radius: 5)

@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import Accelerate
 import Speech
 
@@ -69,6 +70,18 @@ final class WakeListener {
     /// often writes nothing for a Russian request, so the pause is judged by sound too.
     private var lastLoud = Date.distantPast
     private var voiced = 0.0
+    /// A run of clear voice, for the open talk: the ear on the Mac writes nothing or writes late
+    /// for a Russian phrase, so there a phrase starts by sound.
+    private var runStart = Date.distantPast
+    private var runLast = Date.distantPast
+    private var runLoud = 0.0
+    /// How long the talk was to stay open when a phrase was taken in it.
+    private var talkBefore = Date.distantPast
+
+    /// What was taken in the open talk came to nothing: the talk goes on as it was.
+    func keepTalk() {
+        if wokeWithoutName, talkBefore > Date() { dialogUntil = talkBefore }
+    }
     /// The checked sound already held a request after the name.
     private var knownCommand = false
     /// After an answer the talk goes on: until this moment a phrase needs no name.
@@ -111,7 +124,7 @@ final class WakeListener {
         dialogUntil = .distantPast
         answered = false
     }
-    static let dialogSeconds = 25.0
+    static let dialogSeconds = 120.0
     /// How the ear writes "tellyou" in the user's voice most often. First in a phrase, it wakes
     /// at once, without the check that costs a second.
     static let strong = try! NSRegularExpression(
@@ -189,24 +202,96 @@ final class WakeListener {
         restart()
     }
 
+    /// The Mac's own microphone. Headphones' microphones work in the narrow call mode: speech
+    /// comes out garbled, and music in them turns to call quality for as long as they are held.
+    static func builtInMicrophone() -> AudioDeviceID? {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr else { return nil }
+        var devices = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &devices) == noErr else { return nil }
+        return devices.first { device in
+            var transport: UInt32 = 0, transportSize = UInt32(MemoryLayout<UInt32>.size)
+            var kind = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyTransportType, mScope: kAudioObjectPropertyScopeGlobal,
+                                                  mElement: kAudioObjectPropertyElementMain)
+            AudioObjectGetPropertyData(device, &kind, 0, nil, &transportSize, &transport)
+            var streams = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams, mScope: kAudioDevicePropertyScopeInput,
+                                                     mElement: kAudioObjectPropertyElementMain)
+            var streamsSize: UInt32 = 0
+            AudioObjectGetPropertyDataSize(device, &streams, 0, nil, &streamsSize)
+            return transport == kAudioDeviceTransportTypeBuiltIn && streamsSize > 0
+        }
+    }
+
+    private var changeObserver: NSObjectProtocol?
+    /// The last wake was a phrase in the open talk, with no name in it.
+    private(set) var wokeWithoutName = false
+    private let voiceMixer = AVAudioMixerNode()
+    private var begunAt = Date.distantPast
+    /// The companion's voice is to be played through `voicePlayer`.
+    private(set) var sharesVoice = false
+
+    /// Whether the sound comes out of the Mac's own speakers, where the microphone hears it.
+    static func playsThroughSpeakers() -> Bool {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var device = AudioDeviceID(0), size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr else { return true }
+        var transport: UInt32 = 0, transportSize = UInt32(MemoryLayout<UInt32>.size)
+        var kind = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyTransportType, mScope: kAudioObjectPropertyScopeGlobal,
+                                              mElement: kAudioObjectPropertyElementMain)
+        AudioObjectGetPropertyData(device, &kind, 0, nil, &transportSize, &transport)
+        return transport == kAudioDeviceTransportTypeBuiltIn
+    }
+
     private func begin() {
         let input = engine.inputNode
-        // Echo cancellation: the Mac takes its own sound out of the microphone, so the ear hears
-        // the user over the companion's voice and the name can interrupt it.
-        do {
-            try input.setVoiceProcessingEnabled(true)
-            input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
-        } catch { log("wake: no echo cancellation: \(error.localizedDescription)") }
-        if voicePlayer.engine == nil {
-            // Through a mixer of its own: the engine's main mixer does not start with echo cancellation on.
-            let mixer = AVAudioMixerNode()
-            engine.attach(voicePlayer)
-            engine.attach(mixer)
-            engine.connect(voicePlayer, to: mixer, format: AVAudioFormat(
-                commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false))
-            engine.connect(mixer, to: engine.outputNode, format: engine.outputNode.inputFormat(forBus: 0))
+        // Headphones coming or going change the sound setup under the engine: it starts over.
+        if changeObserver == nil {
+            changeObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+                // Its own start changes the setup too: only a change that comes later counts.
+                guard let self, self.isRunning, Date().timeIntervalSince(self.begunAt) > 3 else { return }
+                log("wake: the sound setup changed, starting over")
+                self.stop()
+                self.start()
+            }
         }
-        let inputFormat = input.outputFormat(forBus: 0)
+        begunAt = Date()
+        // Echo cancellation: the Mac takes its own sound out of the microphone, so the ear hears
+        // the user over the companion's voice and the name can interrupt it. In headphones there
+        // is nothing to take out, and it listens with the Mac's own microphone: theirs works in
+        // the narrow call mode, where speech comes out garbled and music drops to call quality.
+        let onSpeakers = Self.playsThroughSpeakers()
+        do {
+            try input.setVoiceProcessingEnabled(onSpeakers)
+            if onSpeakers {
+                input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+            } else if let microphone = Self.builtInMicrophone() {
+                try input.auAudioUnit.setDeviceID(microphone)
+            }
+        } catch { log("wake: microphone setup: \(error.localizedDescription)") }
+        log("wake: \(onSpeakers ? "speakers, echo cancellation on" : "headphones, the Mac's own microphone")")
+        sharesVoice = onSpeakers
+        // The companion's voice goes through this engine only for echo cancellation. Through a
+        // mixer of its own: the engine's main mixer does not start with it on.
+        if onSpeakers {
+            if voicePlayer.engine == nil {
+                engine.attach(voicePlayer)
+                engine.attach(voiceMixer)
+            }
+            engine.disconnectNodeOutput(voicePlayer)
+            engine.disconnectNodeOutput(voiceMixer)
+            engine.connect(voicePlayer, to: voiceMixer, format: AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false))
+            engine.connect(voiceMixer, to: engine.outputNode, format: engine.outputNode.inputFormat(forBus: 0))
+        } else if voicePlayer.engine != nil {
+            engine.detach(voicePlayer)
+            engine.detach(voiceMixer)
+        }
+        // After the microphone is changed the node still remembers the old one's format: the
+        // device's own is asked for.
+        let inputFormat = onSpeakers ? input.outputFormat(forBus: 0) : input.inputFormat(forBus: 0)
         // One channel of whatever the microphone gives: with echo cancellation it may give several.
         guard let mono = AVAudioFormat(standardFormatWithSampleRate: inputFormat.sampleRate, channels: 1) else { return }
         log("wake: microphone \(inputFormat.channelCount) ch, \(Int(inputFormat.sampleRate)) Hz")
@@ -226,6 +311,14 @@ final class WakeListener {
                 self.lock.withLock {
                     self.lastLoud = Date()
                     if self.commandStart != nil { self.voiced += Double(chunk.count) / Double(Recorder.sampleRate * 2) }
+                }
+            }
+            if level > 0.03 {
+                self.lock.withLock {
+                    let now = Date()
+                    if now.timeIntervalSince(self.runLast) > 0.8 { self.runStart = now; self.runLoud = 0 }
+                    self.runLoud += Double(chunk.count) / Double(Recorder.sampleRate * 2)
+                    self.runLast = now
                 }
             }
             if ProcessInfo.processInfo.environment["TELLYOU_WAKELOG"] != nil {
@@ -315,8 +408,10 @@ final class WakeListener {
             return
         }
         log("wake: heard the name in \"\(text.suffix(60))\"")
+        wokeWithoutName = nameEnd == 0
         heardAtWake = nameEnd
         knownCommand = command
+        talkBefore = dialogUntil
         dialogUntil = .distantPast
         wakeAt = Date()
         lastChange = Date()
@@ -325,6 +420,7 @@ final class WakeListener {
             let back = Int(Double(Recorder.sampleRate * 2) * (seconds + Date().timeIntervalSince(heardAt)))
             commandStart = max(0, pcm.count - back) / 2 * 2
             voiced = 0
+            runLoud = 0
         }
     }
 
@@ -404,6 +500,7 @@ final class WakeListener {
             log("wake: the talk stays open for \(Int(Self.dialogSeconds)) s")
             dialogUntil = Date().addingTimeInterval(Self.dialogSeconds)
             startCounts = true
+            lock.withLock { runLoud = 0 }
             restart()
         }
         wasBusy = busy
@@ -412,6 +509,12 @@ final class WakeListener {
             onTalk(wasTalkOpen)
         }
         guard let start = lock.withLock({ commandStart }) else {
+            let (began, loudFor, last, held) = lock.withLock { (runStart, runLoud, runLast, captureStart != nil) }
+            if isTalkOpen, !busy, !isChecking, !held, Date() > deafUntil, loudFor >= 0.35, Date().timeIntervalSince(last) < 0.5 {
+                log("wake: a voice without the name, the talk is on")
+                woken(by: "a voice", nameEnd: 0, since: began, back: 0.5, command: true)
+                return
+            }
             // A long transcript is slow to search and never needed: start over in a pause.
             if Date().timeIntervalSince(startedAt) > 45, Date().timeIntervalSince(lastChange) > 2 { restart() }
             return

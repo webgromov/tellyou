@@ -518,6 +518,9 @@ struct ClaudeClient {
                 // If a safety classifier declines the request, the API reruns it on a fallback model.
                 "fallbacks": "default",
                 "stream": true,
+                // The request itself is cached up to its end: when a tool is run and the model
+                // asked to go on, the screenshot and what came before are read from the cache.
+                "cache_control": ["type": "ephemeral"],
                 // The long prompt is the same from one question to the next: cached, it is read
                 // in a fraction of the time.
                 "system": [[
