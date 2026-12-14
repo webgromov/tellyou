@@ -13,6 +13,7 @@ cp Info.plist "$app/Contents/Info.plist"
 mkdir -p "$app/Contents/Resources"
 cp assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp -R Languages "$app/Contents/Resources/Languages"
+cp assets/tray.svg "$app/Contents/Resources/tray.svg"
 
 # Ad-hoc signature with a fixed designated requirement. By default macOS ties granted
 # permissions to the exact binary hash, so every rebuild would lose them; tying them

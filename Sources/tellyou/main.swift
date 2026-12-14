@@ -5,12 +5,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private let settings = NotchPanel()
     private let suggestions = SuggestionPanel()
+    private let welcome = Welcome()
     private let hotkey = Hotkey()
     private var pipeline: Pipeline?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "◤"
+        // The mark in the menu bar, tinted by the system like any other menu bar icon.
+        if let url = Bundle.main.url(forResource: "tray", withExtension: "svg"), let mark = NSImage(contentsOf: url) {
+            mark.size = NSSize(width: 18, height: 18)
+            mark.isTemplate = true
+            statusItem.button?.image = mark
+        } else {
+            statusItem.button?.title = "◤"
+        }
+        statusItem.button?.toolTip = "tellyou"
         statusItem.button?.target = self
         statusItem.button?.action = #selector(openSettings)
 
@@ -60,7 +69,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let permissions = settings.permissions
         log("permissions: microphone \(permissions.microphone), screen \(permissions.screenRecording), accessibility \(permissions.accessibility)")
-        if !permissions.allGranted || ProcessInfo.processInfo.environment["TELLYOU_SETTINGS"] != nil { settings.open() }
+        let environment = ProcessInfo.processInfo.environment
+        let isFirstRun = !UserDefaults.standard.bool(forKey: "onboarded") || environment["TELLYOU_WELCOME"] != nil
+        // A launch for a test goes straight to work, without the opening.
+        let isTest = environment.keys.contains { $0.hasPrefix("TELLYOU_") && $0 != "TELLYOU_WELCOME" && $0 != "TELLYOU_WAKELOG" }
+        if !isTest {
+            welcome.show(setup: isFirstRun, permissions: permissions) { [weak self] openPanel in
+                if openPanel || self?.settings.permissions.allGranted == false { self?.settings.open() }
+            }
+        } else if !permissions.allGranted || environment["TELLYOU_SETTINGS"] != nil {
+            settings.open()
+        }
+        settings.model.onWelcome = { [weak self] in
+            guard let self else { return }
+            self.settings.close()
+            UserDefaults.standard.set(0, forKey: "welcomeStep")
+            self.welcome.show(setup: true, permissions: self.settings.permissions) { [weak self] openPanel in
+                if openPanel { self?.settings.open() }
+            }
+        }
 
         if let testCombo = ProcessInfo.processInfo.environment["TELLYOU_UNDOTEST"] {
             // Three undos, then three redos, only while Resolve is in front.

@@ -60,6 +60,7 @@ final class NotchModel: ObservableObject {
     var apps: Composio?
     var onDismiss: () -> Void = {}
     var onWake: (Bool) -> Void = { _ in }
+    var onWelcome: () -> Void = {}
     var onClear: () -> Void = {}
     var onAccept: () -> Void = {}
     var onNewSession: () -> Void = {}
@@ -70,7 +71,7 @@ final class NotchModel: ObservableObject {
 /// Lives in the MacBook notch: a status strip while the companion works, an offer to do
 /// the marked step, and the settings when the mouse hovers over the notch.
 /// A panel that takes the keyboard for its text field without bringing the app forward.
-private final class KeyPanel: NSPanel {
+final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
@@ -367,7 +368,7 @@ private struct BarButton: View {
 }
 
 /// A pill: white when it is the chosen one or the thing to do, dark otherwise.
-private struct ChipStyle: ButtonStyle {
+struct ChipStyle: ButtonStyle {
     var isOn = false
     @State private var isHovered = false
 
@@ -388,7 +389,7 @@ private struct ChipStyle: ButtonStyle {
 }
 
 /// A small switch in the app's colour: the system one goes grey in a panel that is not in front.
-private struct Switch: View {
+struct Switch: View {
     let title: String
     @Binding var isOn: Bool
 
@@ -446,8 +447,7 @@ private struct SettingsView: View {
                 BarButton(icon: "bubble.left.fill", hint: t("Ask"), isOn: model.tab == "home") { show("home") }
                 BarButton(icon: "brain", hint: t("Memory"), isOn: model.tab == "memory") { show("memory") }
                 BarButton(icon: "puzzlepiece.extension.fill", hint: t("Connections"), isOn: model.tab == "connections") { show("connections") }
-                BarButton(icon: "cpu", hint: t("Engine: model, hearing and voice"), isOn: model.tab == "model") { show("model") }
-                BarButton(icon: "slider.horizontal.3", hint: t("Settings"), isOn: model.tab == "setup") { show("setup") }
+                BarButton(icon: "gearshape.fill", hint: t("Settings"), isOn: model.tab == "setup") { show("setup") }
                 Spacer(minLength: 0)
                 if model.status != nil {
                     BarButton(icon: "stop.fill", hint: t("Stop: go quiet and stop listening")) { model.onStop() }
@@ -472,8 +472,7 @@ private struct SettingsView: View {
                 switch model.tab {
                 case "memory": MemoryPage(model: model)
                 case "connections": ConnectionsPage(model: model)
-                case "model": EnginePage()
-                case "setup": SetupPage(permissions: permissions, model: model)
+                case "setup": SettingsPage(permissions: permissions, model: model)
                 default: HomePage(permissions: permissions, model: model)
                 }
             }
@@ -793,8 +792,6 @@ private struct SetupPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(t("Settings")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
-                .frame(height: 28).padding(.leading, 4)
             if !permissions.allGranted {
                 VStack(spacing: 12) {
                     grant(t("Microphone"), t("to hear the question"), permissions.microphone, permissions.requestMicrophone)
@@ -848,6 +845,8 @@ private struct SetupPage: View {
                 row(t("Release the microphone when idle")) {
                     Dropdown(seconds: $napMinutes, options: [(5, t("5 min")), (15, t("15 min")), (60, t("1 h")), (0, t("Never"))])
                 }
+                line
+                row(t("Welcome tour")) { Button(t("Show")) { model.onWelcome() }.buttonStyle(ChipStyle()) }
             }
             .padding(.horizontal, 14)
             .background(tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -897,26 +896,29 @@ private struct SetupPage: View {
 }
 
 /// The three things under the hood, each set on its own: what answers, what hears, what speaks.
-private struct EnginePage: View {
-    @AppStorage("enginePart") private var part = "answers"
+private struct SettingsPage: View {
+    @ObservedObject var permissions: Permissions
+    @ObservedObject var model: NotchModel
+    @AppStorage("settingsPart") private var part = "general"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                Text(t("Engine")).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
-                    .padding(.leading, 4).padding(.trailing, 6)
-                Button(t("Answers")) { part = "answers" }.buttonStyle(ChipStyle(isOn: part == "answers"))
-                Button(t("Hearing")) { part = "ear" }.buttonStyle(ChipStyle(isOn: part == "ear"))
-                Button(t("Voice")) { part = "voice" }.buttonStyle(ChipStyle(isOn: part == "voice"))
-                Button(t("Apps")) { part = "apps" }.buttonStyle(ChipStyle(isOn: part == "apps"))
-                Spacer(minLength: 0)
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach([("general", "General"), ("answers", "Answers"), ("ear", "Hearing"), ("voice", "Voice"), ("apps", "Apps")], id: \.0) { one in
+                        Button(t(one.1)) { part = one.0 }.buttonStyle(ChipStyle(isOn: part == one.0))
+                    }
+                }
             }
+            .scrollIndicators(.never)
             .frame(height: 28)
-            switch part {
+            // Missing permissions are fixed on the first page, wherever the user was last.
+            switch permissions.allGranted ? part : "general" {
+            case "answers": AnswersForm()
             case "ear": EarForm()
             case "voice": VoiceForm()
             case "apps": ComposioKey()
-            default: AnswersForm()
+            default: SetupPage(permissions: permissions, model: model)
             }
         }
     }
@@ -934,7 +936,7 @@ private struct FieldRow<Content: View>: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(label).font(.system(size: 12)).foregroundStyle(quiet).frame(width: 64, alignment: .leading)
+            Text(label).font(.system(size: 12)).foregroundStyle(quiet).frame(width: 78, alignment: .leading)
             content
         }
     }
@@ -1183,7 +1185,7 @@ private struct VoiceForm: View {
 }
 
 /// Which model answers: the provider, its key, the model, and for Ollama a download by name.
-private struct AnswersForm: View {
+struct AnswersForm: View {
     @State private var draft = LLM.current
     /// A new key as it is typed. Left empty, the saved one stays.
     @State private var key = ""
@@ -1381,7 +1383,7 @@ private struct AnswersForm: View {
 }
 
 /// One value out of a few, shown as the value itself; the rest open in a menu.
-private struct Dropdown: View {
+struct Dropdown: View {
     let title: String
     let options: [(id: String, title: String)]
     let picked: String

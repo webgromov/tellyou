@@ -74,19 +74,23 @@ open build/tellyou.app
 
 Then:
 
-1. **Grant permissions.** Hover the notch, open the settings tab and grant microphone, screen recording and accessibility. Relaunch once after screen recording.
-2. **Pick a model.** Open the **Engine** tab (the chip icon), choose a provider, paste its key, press **List**, choose a model, press **Apply**.
+1. **Follow the welcome tour.** On the first launch it walks you through the language, the three macOS permissions (microphone, screen recording, accessibility) and the model. Relaunch once after granting screen recording.
+2. **Pick a model.** Open **Settings** (the gear), section **Answers**: choose a provider, paste its key, press **List**, choose a model, press **Apply**.
 3. **Ask.** Hold `ctrl + option`, say "what is on my screen?", release.
 
-Out of the box speech runs on the Mac itself: no speech key is needed. For a better voice and better recognition add a speech service in the same tab.
+<p align="center">
+  <img src="docs/welcome.png" width="520" alt="The welcome tour on first launch">
+</p>
+
+Out of the box speech runs on the Mac itself: no speech key is needed. For a better voice and better recognition add a speech service in the same place.
 
 ## 🎛 Make it yours
 
-Everything is set in the **Engine** tab of the notch panel and takes effect on the next question, no restart.
+Everything is set behind the gear in the notch panel, in five sections: General, Answers, Hearing, Voice and Apps. A change takes effect on the next question, no restart.
 
 <p align="center">
-  <img src="docs/panel-engine.png" width="400" alt="Engine tab: the answering model">
-  <img src="docs/panel-voice.png" width="400" alt="Engine tab: the voice">
+  <img src="docs/panel-engine.png" width="400" alt="Settings: the answering model">
+  <img src="docs/panel-voice.png" width="400" alt="Settings: the voice">
 </p>
 
 ### 🧠 Answers: the model
@@ -112,7 +116,7 @@ Pick a model that accepts images: tellyou sends a screenshot with every question
 Local models with Ollama:
 
 1. Install [Ollama](https://ollama.com) and start it.
-2. In the Engine tab choose **Ollama**, type a vision model's name (for example `gemma3`) and press **Download**.
+2. In Settings, Answers, choose **Ollama**, type a vision model's name (for example `gemma3`) and press **Download**.
 3. When the download ends, press **Apply**.
 
 Small local models are noticeably worse at naming exact places on the screen, so marks may land off target.
@@ -139,11 +143,11 @@ Each voice has a stock choice per language and can be replaced with any voice of
 
 ### 🔌 Apps and behaviour
 
-- **Apps** (Engine tab) - a [Composio](https://composio.dev) key for mail, calendar, tasks and other apps. Your own MCP servers are added on the Connections tab.
-- **Settings tab** - language, voice, captions, how long it keeps listening after an answer, when the microphone is released, and the "tellyou" name listener.
+- **Apps** - a [Composio](https://composio.dev) key for mail, calendar, tasks and other apps. Your own MCP servers are added on the Connections tab.
+- **General** - language, voice, uncensored speech, captions, how long it keeps listening after an answer, when the microphone is released, and the "tellyou" name listener.
 
 <p align="center">
-  <img src="docs/panel-settings.png" width="400" alt="Settings tab">
+  <img src="docs/panel-settings.png" width="400" alt="Settings: general">
 </p>
 
 ## 🎙 Using it
