@@ -8,6 +8,27 @@ enum Mac {
         step.hasPrefix("open:") || step.hasPrefix("url:") || step.hasPrefix("shot:") || step.hasPrefix("quit:")
     }
 
+    /// What the user is asked before the step runs, or nil when it is harmless: a link that
+    /// carries data in it, or a file that is a program.
+    static func question(for step: String) -> String? {
+        let parts = step.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return nil }
+        let what = parts[1]
+        if parts[0] == "url" {
+            guard let url = URLComponents(string: what) else { return nil }
+            return url.query != nil || url.fragment != nil || url.user != nil || what.count > 100 ? "Открыть ссылку?" : nil
+        }
+        guard parts[0] == "open", what.hasPrefix("/") || what.hasPrefix("~") else { return nil }
+        let path = NSString(string: what).expandingTildeInPath
+        var isFolder: ObjCBool = false
+        FileManager.default.fileExists(atPath: path, isDirectory: &isFolder)
+        let kind = (path as NSString).pathExtension.lowercased()
+        let documents: Set<String> = ["txt", "md", "pdf", "png", "jpg", "jpeg", "gif", "heic", "webp", "mp3", "wav", "m4a", "mp4", "mov",
+                                      "csv", "json", "docx", "xlsx", "pptx", "pages", "numbers", "key", "drp", "psd", "fig", "svg", "zip"]
+        if isFolder.boolValue, kind.isEmpty { return nil }
+        return documents.contains(kind) && !FileManager.default.isExecutableFile(atPath: path) ? nil : "Открыть этот файл?"
+    }
+
     /// Runs a step written as "open:Safari", "url:https://…", "shot:file" or "shot:clipboard".
     static func run(_ step: String) {
         let parts = step.split(separator: ":", maxSplits: 1).map(String.init)

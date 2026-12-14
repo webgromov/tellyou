@@ -8,6 +8,8 @@ import SwiftUI
         let id = UUID()
         let command: String
         let why: String
+        var title = "Выполнить команду?"
+        var yes = "Выполнить"
     }
 
     @Published private(set) var pending: Request?
@@ -16,12 +18,12 @@ import SwiftUI
     private var answer: CheckedContinuation<Bool, Never>?
 
     /// Shows the command in the panel and waits. A request dropped meanwhile counts as a no.
-    func ask(_ command: String, why: String) async -> Bool {
+    func ask(_ command: String, why: String, title: String = "Выполнить команду?", yes: String = "Выполнить") async -> Bool {
         resolve(false)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 answer = continuation
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { pending = Request(command: command, why: why) }
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { pending = Request(command: command, why: why, title: title, yes: yes) }
                 onChange(true)
             }
         } onCancel: {

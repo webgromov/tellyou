@@ -53,6 +53,14 @@ final class Composio: @unchecked Sendable {
     /// Runs one tool and returns what it gave back as text for the model.
     func execute(_ slug: String, _ arguments: [String: Any]) async -> (text: String, failed: Bool) {
         guard let sessionId else { return ("Composio is not connected.", true) }
+        // Sending, creating, changing and deleting in the user's apps wait for their yes.
+        let changes = Self.changes(slug, arguments)
+        if !changes.isEmpty {
+            let shown = changes.joined(separator: "\n\n")
+            let agreed = await Approvals.shared.ask(shown, why: "Действие в подключённом приложении", title: "Выполнить действие?")
+            log("composio: the user \(agreed ? "allowed" : "declined"): \(changes.map { $0.prefix(60) }.joined(separator: "; "))")
+            guard agreed else { return ("The user declined this action. Do not ask again; go on without it or stop.", true) }
+        }
         do {
             let reply = try await call("/\(sessionId)/execute", body: ["tool_slug": slug, "arguments": arguments])
             let failed = reply["result_type"] as? String == "failed" || !(reply["error"] is NSNull || reply["error"] == nil)
@@ -68,6 +76,30 @@ final class Composio: @unchecked Sendable {
         }
     }
 
+    private static let lookingWords: Set<String> = ["GET", "LIST", "FETCH", "SEARCH", "FIND", "READ", "RETRIEVE", "QUERY", "LOOKUP", "VIEW", "COUNT", "CHECK", "DOWNLOAD", "EXPORT"]
+    private static let changingWords: Set<String> = [
+        "SEND", "CREATE", "DELETE", "UPDATE", "REMOVE", "ADD", "POST", "REPLY", "FORWARD", "TRASH", "MOVE", "MODIFY", "PATCH", "INSERT",
+        "SHARE", "INVITE", "UPLOAD", "WRITE", "SET", "EDIT", "DRAFT", "ARCHIVE", "COMPLETE", "CLOSE", "MERGE", "CANCEL", "RENAME", "COPY",
+        "ACCEPT", "DECLINE", "PUBLISH", "BATCH", "EXECUTE", "RUN", "MARK", "APPEND", "CLEAR", "REVOKE", "IMPORT", "SUBSCRIBE", "UNSUBSCRIBE",
+    ]
+
+    /// The calls in a tool use that change something in the user's apps, each as its name and
+    /// arguments, to be shown to the user. A tool that is not clearly only looking counts.
+    static func changes(_ slug: String, _ arguments: [String: Any]) -> [String] {
+        if ["COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MANAGE_CONNECTIONS"].contains(slug) { return [] }
+        var calls: [(String, Any)] = [(slug, arguments)]
+        if slug == "COMPOSIO_MULTI_EXECUTE_TOOL" {
+            calls = (arguments["tools"] as? [[String: Any]] ?? []).map { ($0["tool_slug"] as? String ?? "?", $0["arguments"] ?? [:]) }
+            if calls.isEmpty { calls = [(slug, arguments)] }
+        }
+        return calls.compactMap { name, input in
+            let words = Set(name.uppercased().split(separator: "_").map(String.init))
+            if !words.isDisjoint(with: lookingWords), words.isDisjoint(with: changingWords) { return nil }
+            let data = (try? JSONSerialization.data(withJSONObject: input, options: [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
+            return name + " " + String(String(decoding: data, as: UTF8.self).prefix(700))
+        }
+    }
+
     /// Puts the text of every downloaded file into the result in place of its link, which
     /// the model has no way to open. Files that are not text keep a note saying so.
     private static func withFiles(_ value: Any) async -> Any {
@@ -77,7 +109,7 @@ final class Composio: @unchecked Sendable {
             return out
         }
         guard var object = value as? [String: Any] else { return value }
-        if let address = object["s3url"] as? String, let url = URL(string: address) {
+        if let address = object["s3url"] as? String, let url = URL(string: address), url.scheme == "https" {
             object["s3url"] = nil
             let kind = (object["mimetype"] as? String ?? "").lowercased()
             let isText = kind.hasPrefix("text/") || ["json", "csv", "xml", "markdown", "yaml"].contains { kind.contains($0) }

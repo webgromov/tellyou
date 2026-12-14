@@ -72,7 +72,8 @@ final class Pipeline {
         overlay.onEscape = { [weak self] in self?.stopAll(by: "esc") }
         overlay.onUserAction = { [weak self] action in self?.userActed(action) }
         overlay.onTakeover = { [weak self] in
-            guard let self, self.isDriving else { return }
+            // A hand that reaches for the yes or no in the panel is not taking over.
+            guard let self, self.isDriving, Approvals.shared.pending == nil else { return }
             // The hand takes the controls, not the floor: it stops clicking and typing, and goes
             // on telling and showing.
             log("the user's hand took the controls")
@@ -490,7 +491,7 @@ final class Pipeline {
         }
         // Opening a link or an app does not fight the user for the mouse: done even when they
         // have taken the controls back.
-        answer.steps.filter(Mac.does).forEach(Mac.run)
+        for step in answer.steps.filter(Mac.does) { await runAsked(step) }
         try await playback.value
         // Its own remark comes last, once the marks have had their say in the bubble.
         if let remark = answer.bubbles.last { overlay.say(remark) }
@@ -787,6 +788,30 @@ final class Pipeline {
         overlay.clear()
     }
 
+    /// Opens an app, a file or a link; one that carries data out or is a program waits for a yes.
+    private func runAsked(_ step: String) async {
+        if let title = Mac.question(for: step) {
+            let what = String(step.split(separator: ":", maxSplits: 1).last ?? "")
+            let agreed = await Approvals.shared.ask(what, why: "", title: title, yes: "Открыть")
+            log("\(step.prefix(5)) the user \(agreed ? "allowed" : "declined"): \(what)")
+            guard agreed else { return }
+        }
+        Mac.run(step)
+    }
+
+    /// The name of the app in front when typing there runs commands: a terminal, a script
+    /// editor, a launcher, or "password" for the system's password prompt.
+    private static func commandPlace(launcher: Bool) -> String? {
+        let app = NSWorkspace.shared.frontmostApplication
+        let identifier = app?.bundleIdentifier ?? ""
+        if identifier == "com.apple.SecurityAgent" { return "password" }
+        let places = ["com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "org.alacritty",
+                      "com.mitchellh.ghostty", "com.github.wez.wezterm", "co.zeit.hyper", "com.apple.ScriptEditor2",
+                      "com.raycast.macos", "com.runningwithcrayons.Alfred", "com.apple.Spotlight"]
+        if places.contains(identifier) { return app?.localizedName ?? "terminal" }
+        return launcher ? "Spotlight" : nil
+    }
+
     private func drive(_ answer: ParsedAnswer, speech: Task<Void, Error>) async throws {
         let restoreLayout = answer.steps.contains { $0.hasPrefix("key:") } ? Keyboard.useLatinLayout() : {}
         defer { restoreLayout() }
@@ -809,6 +834,7 @@ final class Pipeline {
             if !Synthetic.held.isEmpty { Synthetic.hold([]) }
         }
         let reply = clickReply
+        var launcherOpen = false, typedWithYes = false
         for (index, step) in answer.steps.enumerated() {
             // The hand moves with the voice: a click as its mark comes up, a key when the voice
             // says it, so nothing is closed under a mark that is still being talked about.
@@ -821,7 +847,7 @@ final class Pipeline {
             guard isDriving else {
                 // The user's hand took the mouse: no more clicks, but a link or an app it
                 // promised to open is still opened.
-                answer.steps[index...].filter(Mac.does).forEach(Mac.run)
+                for step in answer.steps[index...].filter(Mac.does) { await runAsked(step) }
                 return
             }
             log("driving: \(step)")
@@ -846,12 +872,35 @@ final class Pipeline {
                 // Tooltips take about a second to come up.
                 try await Task.sleep(for: .seconds(1.4))
             } else if Mac.does(step) {
-                Mac.run(step)
+                await runAsked(step)
                 // An app or a page takes a moment to come up.
                 try await Task.sleep(for: .seconds(step.hasPrefix("shot:") ? 0.3 : 1.5))
             } else if step.hasPrefix("type:") {
-                Keyboard.type(String(step.dropFirst(5)))
+                let text = String(step.dropFirst(5))
+                // Text typed where it runs as a command passes the same gates as the terminal tool.
+                if let place = Self.commandPlace(launcher: launcherOpen) {
+                    if case .never(let reason) = Shell.risk(of: text) {
+                        log("typing refused (\(reason)) in \(place): \(text)")
+                        stopDriving(by: "a refused command")
+                        return
+                    }
+                    var agreed = false
+                    if place != "password" { agreed = await Approvals.shared.ask(text, why: "Напечатать это в \(place)", title: "Напечатать команду?", yes: "Напечатать") }
+                    log("typing in \(place): the user \(agreed ? "allowed" : "declined"): \(text)")
+                    guard agreed else { stopDriving(by: "the user's no"); return }
+                    typedWithYes = true
+                }
+                Keyboard.type(text)
             } else {
+                let key = String(step.dropFirst(4)).lowercased()
+                if key.contains("space"), key.contains("cmd") || key.contains("command") || key.contains("⌘") { launcherOpen = true }
+                // Return runs whatever stands in a terminal: only after a yes to what was typed.
+                if ["return", "enter", "↩"].contains(where: key.contains), !typedWithYes, let place = Self.commandPlace(launcher: launcherOpen) {
+                    var agreed = false
+                    if place != "password" { agreed = await Approvals.shared.ask("Return", why: "Нажать Return в \(place)", title: "Нажать Return?", yes: "Нажать") }
+                    log("return in \(place): the user \(agreed ? "allowed" : "declined")")
+                    guard agreed else { stopDriving(by: "the user's no"); return }
+                }
                 // A key changes the screen: what was marked before it is no longer there.
                 withAnimation(.easeOut(duration: 0.25)) { overlay.model.shapes = [] }
                 Keyboard.press(String(step.dropFirst(4)))

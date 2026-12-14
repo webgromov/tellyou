@@ -687,7 +687,7 @@ private struct CommandCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "terminal.fill").font(.system(size: 13)).foregroundStyle(accent)
-                Text("Выполнить команду?").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
+                Text(request.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.95))
             }
             if !request.why.isEmpty {
                 Text(request.why).font(.system(size: 12)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
@@ -707,7 +707,7 @@ private struct CommandCard: View {
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 Button("Отмена") { Approvals.shared.resolve(false) }.buttonStyle(ChipStyle())
-                Button("Выполнить") { Approvals.shared.resolve(true) }.buttonStyle(ChipStyle(isOn: true))
+                Button(request.yes) { Approvals.shared.resolve(true) }.buttonStyle(ChipStyle(isOn: true))
             }
         }
         .padding(14)
