@@ -134,7 +134,6 @@ final class Pipeline {
         observeTask?.cancel()
         overlay.model.caption = nil
         tookOver = false
-        launcherOpen = false
         currentTask?.cancel()
         speech?.cancel()
         speaker.stop()
@@ -199,7 +198,6 @@ final class Pipeline {
         overlay.model.caption = nil
         isDriving = false
         tookOver = false
-        launcherOpen = false
         currentTask?.cancel()
         speech?.cancel()
         speaker.stop()
@@ -807,7 +805,7 @@ final class Pipeline {
 
     /// The name of the app in front when typing there runs commands: a terminal, a script
     /// editor, a launcher, or "password" for the system's password prompt.
-    private static func commandPlace(launcher: Bool) -> String? {
+    private func commandPlace() -> String? {
         let app = NSWorkspace.shared.frontmostApplication
         let identifier = app?.bundleIdentifier ?? ""
         if identifier == "com.apple.SecurityAgent" { return "password" }
@@ -815,8 +813,18 @@ final class Pipeline {
                       "com.mitchellh.ghostty", "com.github.wez.wezterm", "co.zeit.hyper", "com.apple.ScriptEditor2",
                       "com.raycast.macos", "com.runningwithcrayons.Alfred", "com.apple.Spotlight"]
         if places.contains(identifier) { return app?.localizedName ?? "terminal" }
-        return launcher ? "Spotlight" : nil
+        // Spotlight is looked for on the screen itself. The note that it was opened is dropped
+        // only once it has been seen there and is gone again, not on a guess that it closed.
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        if windows.contains(where: { $0[kCGWindowOwnerName as String] as? String == "Spotlight" }) {
+            launcherSeen = true
+            return "Spotlight"
+        }
+        if launcherOpen, launcherSeen { launcherOpen = false }
+        launcherSeen = false
+        return launcherOpen ? "Spotlight" : nil
     }
+    private var launcherSeen = false
 
     private func drive(_ answer: ParsedAnswer, speech: Task<Void, Error>) async throws {
         let restoreLayout = answer.steps.contains { $0.hasPrefix("key:") } ? Keyboard.useLatinLayout() : {}
@@ -884,7 +892,7 @@ final class Pipeline {
             } else if step.hasPrefix("type:") {
                 let text = String(step.dropFirst(5))
                 // Text typed where it runs as a command passes the same gates as the terminal tool.
-                if let place = Self.commandPlace(launcher: launcherOpen) {
+                if let place = commandPlace() {
                     if case .never(let reason) = Shell.risk(of: text) {
                         log("typing refused (\(reason)) in \(place): \(text)")
                         stopDriving(by: "a refused command")
@@ -907,7 +915,7 @@ final class Pipeline {
                 // that move and erase go without a yes, and one Return after text the user agreed to.
                 let harmless = (modifiers.isEmpty && [53, 123, 124, 125, 126, 51, 48].contains(pressed.key ?? 0))
                     || (modifiers == .maskCommand && [49, 48].contains(pressed.key ?? 0))
-                if !harmless, !(isReturn && typedWithYes), let place = Self.commandPlace(launcher: launcherOpen) {
+                if !harmless, !(isReturn && typedWithYes), let place = commandPlace() {
                     var agreed = false
                     if place != "password" { agreed = await Approvals.shared.ask(key, why: "Нажать это в \(place)", title: "Нажать клавишу?", yes: "Нажать") }
                     log("key \(key) in \(place): the user \(agreed ? "allowed" : "declined")")
