@@ -45,11 +45,12 @@ enum Tools {
         }
     }
 
-    static func execute(_ name: String, _ input: [String: Any], composio: Composio?) async -> (text: String, failed: Bool) {
+    /// `shell` says whether the terminal was offered: a tool that was not on offer is not run.
+    static func execute(_ name: String, _ input: [String: Any], composio: Composio?, shell: Bool) async -> (text: String, failed: Bool) {
         switch name {
         case "web_search": return await search(input["query"] as? String ?? "")
         case "web_fetch": return await fetch(input["url"] as? String ?? "")
-        case "run_command": return await Shell.execute(input)
+        case "run_command": return shell ? await Shell.execute(input) : ("No such tool.", true)
         default:
             if let result = await MCP.shared.call(name, input) { return result }
             return await composio?.execute(name, input) ?? ("No such tool.", true)
@@ -73,12 +74,69 @@ enum Tools {
     private static let browser = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
         + "(KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
+    /// Follows a redirect only to another public page.
+    private final class Guard: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? {
+            guard let url = request.url, Tools.isPublic(url) else { return nil }
+            return request
+        }
+    }
+
+    private static let session: URLSession = {
+        let setup = URLSessionConfiguration.ephemeral
+        setup.timeoutIntervalForRequest = 20
+        setup.timeoutIntervalForResource = 40
+        return URLSession(configuration: setup, delegate: Guard(), delegateQueue: nil)
+    }()
+
+    /// At most two megabytes of a page: the rest is not read at all.
     private static func page(_ url: URL) async throws -> String {
         var request = URLRequest(url: url)
-        request.timeoutInterval = 20
         request.setValue(browser, forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await URLSession.shared.data(for: request)
-        return String(decoding: data.prefix(2_000_000), as: UTF8.self)
+        let (bytes, response) = try await session.bytes(for: request)
+        guard response.expectedContentLength <= 20_000_000 else { throw URLError(.dataLengthExceedsMaximum) }
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count >= 2_000_000 { break }
+        }
+        bytes.task.cancel()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// A web address whose host resolves only to public addresses: not this Mac, not the home
+    /// or office network. The check is made before the request, not on the connection itself.
+    static func isPublic(_ url: URL) -> Bool {
+        guard ["http", "https"].contains(url.scheme ?? ""), var host = url.host?.lowercased() else { return false }
+        while host.hasSuffix(".") { host.removeLast() }
+        guard !host.isEmpty else { return false }
+        var hints = addrinfo()
+        hints.ai_socktype = SOCK_STREAM
+        var found: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &hints, &found) == 0, let first = found else { return false }
+        defer { freeaddrinfo(first) }
+        var next: UnsafeMutablePointer<addrinfo>? = first
+        while let entry = next {
+            next = entry.pointee.ai_next
+            guard let address = entry.pointee.ai_addr else { return false }
+            if entry.pointee.ai_family == AF_INET {
+                let ip = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
+                let (a, b) = (ip >> 24, (ip >> 16) & 0xFF)
+                // This Mac, private networks, link-local, carrier NAT, multicast and reserved.
+                if a == 0 || a == 10 || a == 127 || a >= 224 || (a == 169 && b == 254) || (a == 192 && b == 168)
+                    || (a == 172 && (16...31).contains(b)) || (a == 100 && (64...127).contains(b)) { return false }
+            } else if entry.pointee.ai_family == AF_INET6 {
+                let bytes = address.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) {
+                    withUnsafeBytes(of: $0.pointee.sin6_addr) { Array($0) }
+                }
+                // Only global unicast, 2000::/3: no loopback, link-local, private or mapped IPv4.
+                if bytes[0] & 0xE0 != 0x20 { return false }
+            } else {
+                return false
+            }
+        }
+        return true
     }
 
     /// A search without a key: DuckDuckGo's plain page, read for its results.
@@ -99,14 +157,12 @@ enum Tools {
     }
 
     private static func fetch(_ address: String) async -> (text: String, failed: Bool) {
-        guard let url = URL(string: address), let host = url.host?.lowercased(), ["http", "https"].contains(url.scheme ?? "") else {
+        guard let url = URL(string: address), ["http", "https"].contains(url.scheme ?? "") else {
             return ("Not a web address.", true)
         }
         // Public pages only: a page on the web must not be able to send the model into this
         // Mac's own services or the home network.
-        let isPrivate = host == "localhost" || host.hasSuffix(".local") || host.hasSuffix(".internal") || !host.contains(".")
-            || host.contains(":") || host.firstMatch(of: #/^(127|10|0|169\.254|192\.168|172\.(1[6-9]|2\d|3[01]))\./#) != nil
-        if isPrivate { return ("Only public pages can be opened.", true) }
+        guard isPublic(url) else { return ("Only public pages can be opened.", true) }
         guard let html = try? await page(url) else { return ("The page did not open.", true) }
         let text = plain(html.replacing(#/(?s)<(script|style|noscript|svg|head)\b.*?<\/\1>/#, with: " "))
         return text.isEmpty ? ("The page has no text.", true) : (String(text.prefix(12000)), false)
@@ -128,7 +184,7 @@ actor MCP {
     /// The session a server opened for us, by its address. Empty when it keeps none.
     private var sessions: [String: String] = [:]
     private var listed: [String: [[String: Any]]] = [:]
-    private var routes: [String: (connection: Connection, tool: String)] = [:]
+    private var routes: [String: (connection: Connection, tool: String, reads: Bool)] = [:]
 
     func tools(for connections: [Connection]) async -> [[String: Any]] {
         var all: [[String: Any]] = []
@@ -151,12 +207,25 @@ actor MCP {
     /// Nil when the tool is not one of an MCP server's.
     func call(_ name: String, _ input: [String: Any]) async -> (text: String, failed: Bool)? {
         guard let route = routes[name] else { return nil }
+        // The connection as it stands now: switched off or removed since, it is not called.
+        guard let connection = Connections.all.first(where: { $0.name == route.connection.name && $0.url == route.connection.url && $0.isOn }) else {
+            routes[name] = nil
+            return ("This service is switched off.", true)
+        }
+        // Anything the server does not mark as read-only waits for the user's yes.
+        if !route.reads {
+            let written = (try? JSONSerialization.data(withJSONObject: input, options: [.prettyPrinted, .sortedKeys]))
+                .map { String(decoding: $0, as: UTF8.self) } ?? ""
+            let agreed = await Approvals.shared.ask(
+                "\(connection.name): \(route.tool)\n\(written.prefix(1500))", why: t("An action in a connected app"), title: t("Do this?"))
+            guard agreed else { return ("The user said no. Do not try again; tell them it was not done.", true) }
+        }
         let params: [String: Any] = ["name": route.tool, "arguments": input]
-        var result = try? await rpc(route.connection, "tools/call", params)
+        var result = try? await rpc(connection, "tools/call", params)
         if result == nil {
             // The server may have closed the session since: once more, from a new one.
-            sessions[route.connection.url] = nil
-            result = try? await rpc(route.connection, "tools/call", params)
+            sessions[connection.url] = nil
+            result = try? await rpc(connection, "tools/call", params)
         }
         guard let result else { return ("The service did not answer.", true) }
         let text = (result["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined(separator: "\n")
@@ -170,7 +239,7 @@ actor MCP {
             let own = tool["name"] as? String ?? ""
             // A function name is at most 64 Latin characters.
             let name = String("mcp_\(service)_\(own)".prefix(64))
-            routes[name] = (connection, own)
+            routes[name] = (connection, own, (tool["annotations"] as? [String: Any])?["readOnlyHint"] as? Bool ?? false)
             return [
                 "name": name,
                 "description": String((tool["description"] as? String ?? own).prefix(1000)),
@@ -292,7 +361,7 @@ extension LLM {
                 let input = (try? JSONSerialization.jsonObject(with: Data(call.arguments.utf8))) as? [String: Any] ?? [:]
                 onAction(await Tools.action(call.name, input))
                 let started = Date()
-                let result = await Tools.execute(call.name, input, composio: composio)
+                let result = await Tools.execute(call.name, input, composio: composio, shell: true)
                 log(String(format: "tool %@ %@ in %.1f s, %d characters", call.name, result.failed ? "failed" : "done",
                            Date().timeIntervalSince(started), result.text.count))
                 try Task.checkCancellation()

@@ -106,7 +106,7 @@ final class JobCenter: ObservableObject {
                         var results: [[String: Any]] = []
                         for block in content where block["type"] as? String == "tool_use" {
                             let name = block["name"] as? String ?? ""
-                            let result = await Tools.execute(name, block["input"] as? [String: Any] ?? [:], composio: composio)
+                            let result = await Tools.execute(name, block["input"] as? [String: Any] ?? [:], composio: composio, shell: false)
                             log("job \(job.name): \(name) \(result.failed ? "failed" : "done"), \(result.text.count) characters")
                             results.append([
                                 "type": "tool_result", "tool_use_id": block["id"] as? String ?? "",
