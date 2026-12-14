@@ -229,5 +229,7 @@
  "the download does not match the release": "the download does not match the release",
  "the archive could not be opened": "the archive could not be opened",
  "the download is not a valid tellyou": "the download is not a valid tellyou",
- "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers."
+ "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.",
+ "Open this page": "Open this page",
+ "Open this address?": "Open this address?"
 }

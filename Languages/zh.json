@@ -230,5 +230,7 @@
  "the download does not match the release": "下载的文件与发布版本不符",
  "the archive could not be opened": "无法打开归档",
  "the download is not a valid tellyou": "下载的文件不是有效的 tellyou",
- "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "网页搜索、应用、终端和后台任务适用于任何能调用工具的模型。不能调用工具的模型仍然可以看屏幕并回答。"
+ "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "网页搜索、应用、终端和后台任务适用于任何能调用工具的模型。不能调用工具的模型仍然可以看屏幕并回答。",
+ "Open this page": "打开此页面",
+ "Open this address?": "打开此地址？"
 }

@@ -153,6 +153,7 @@ enum Tools {
                 .queryItems?.first(where: { $0.name == "uddg" })?.value { url = real }
             return "\(plain(String(link.2)))\n\(url)\n\(index < excerpts.count ? excerpts[index] : "")"
         }
+        await Found.shared.add(results.compactMap { $0.split(separator: "\n").dropFirst().first.map(String.init) })
         return results.isEmpty ? ("Nothing found.", true) : (results.joined(separator: "\n\n"), false)
     }
 
@@ -163,6 +164,13 @@ enum Tools {
         // Public pages only: a page on the web must not be able to send the model into this
         // Mac's own services or the home network.
         guard isPublic(url) else { return ("Only public pages can be opened.", true) }
+        // An address the search gave, or a site's front page, opens at once. Any other one the
+        // model made up itself, and an address can carry data out: the user sees it first.
+        let isFrontPage = url.path.count <= 1 && url.query == nil
+        if !isFrontPage, !(await Found.shared.has(address)) {
+            let agreed = await Approvals.shared.ask(address, why: t("Open this page"), title: t("Open this address?"), yes: t("Open"))
+            guard agreed else { return ("The user said no. Do not try again; tell them it was not opened.", true) }
+        }
         guard let html = try? await page(url) else { return ("The page did not open.", true) }
         let text = plain(html.replacing(#/(?s)<(script|style|noscript|svg|head)\b.*?<\/\1>/#, with: " "))
         return text.isEmpty ? ("The page has no text.", true) : (String(text.prefix(12000)), false)
@@ -176,6 +184,14 @@ enum Tools {
         }
         return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
+}
+
+/// The addresses the search has returned since launch: those open without asking.
+actor Found {
+    static let shared = Found()
+    private var addresses: Set<String> = []
+    func add(_ new: [String]) { addresses.formUnion(new) }
+    func has(_ address: String) -> Bool { addresses.contains(address) }
 }
 
 /// The user's MCP servers, spoken to from this Mac: asked once for their tools, then called.
@@ -217,7 +233,7 @@ actor MCP {
             let written = (try? JSONSerialization.data(withJSONObject: input, options: [.prettyPrinted, .sortedKeys]))
                 .map { String(decoding: $0, as: UTF8.self) } ?? ""
             let agreed = await Approvals.shared.ask(
-                "\(connection.name): \(route.tool)\n\(written.prefix(1500))", why: t("An action in a connected app"), title: t("Do this?"))
+                "\(connection.name): \(route.tool)\n\(written)", why: t("An action in a connected app"), title: t("Do this?"))
             guard agreed else { return ("The user said no. Do not try again; tell them it was not done.", true) }
         }
         let params: [String: Any] = ["name": route.tool, "arguments": input]

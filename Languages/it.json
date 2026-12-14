@@ -230,5 +230,7 @@
  "the download does not match the release": "il download non corrisponde alla versione pubblicata",
  "the archive could not be opened": "impossibile aprire l'archivio",
  "the download is not a valid tellyou": "il download non è un tellyou valido",
- "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "La ricerca web, le app, il terminale e le attività in background funzionano con qualsiasi modello che sappia chiamare strumenti. Uno che non lo sa fare vede comunque lo schermo e risponde."
+ "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "La ricerca web, le app, il terminale e le attività in background funzionano con qualsiasi modello che sappia chiamare strumenti. Uno che non lo sa fare vede comunque lo schermo e risponde.",
+ "Open this page": "Aprire questa pagina",
+ "Open this address?": "Aprire questo indirizzo?"
 }

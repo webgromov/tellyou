@@ -230,5 +230,7 @@
  "the download does not match the release": "डाउनलोड रिलीज़ से मेल नहीं खाता",
  "the archive could not be opened": "आर्काइव नहीं खुल सका",
  "the download is not a valid tellyou": "डाउनलोड सही tellyou नहीं है",
- "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "वेब खोज, ऐप्स, टर्मिनल और बैकग्राउंड काम हर उस मॉडल के साथ चलते हैं जो टूल बुला सकता है। जो नहीं बुला सकता, वह भी स्क्रीन देखता है और जवाब देता है।"
+ "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "वेब खोज, ऐप्स, टर्मिनल और बैकग्राउंड काम हर उस मॉडल के साथ चलते हैं जो टूल बुला सकता है। जो नहीं बुला सकता, वह भी स्क्रीन देखता है और जवाब देता है।",
+ "Open this page": "यह पेज खोलो",
+ "Open this address?": "यह पता खोलें?"
 }
