@@ -756,6 +756,7 @@ final class Pipeline {
     /// more until it is called by name again.
     func stopAll(by who: String) {
         let wasTalking = wake.isTalkOpen
+        launcherOpen = false
         wake.endTalk()
         if isDriving {
             stopDriving(by: who)
@@ -789,6 +790,9 @@ final class Pipeline {
     }
 
     /// Opens an app, a file or a link; one that carries data out or is a program waits for a yes.
+    /// Spotlight was opened by a key and not closed yet: it stays so from one round of steps to the next.
+    private var launcherOpen = false
+
     private func runAsked(_ step: String) async {
         if let title = Mac.question(for: step) {
             let what = String(step.split(separator: ":", maxSplits: 1).last ?? "")
@@ -834,7 +838,7 @@ final class Pipeline {
             if !Synthetic.held.isEmpty { Synthetic.hold([]) }
         }
         let reply = clickReply
-        var launcherOpen = false, typedWithYes = false
+        var typedWithYes = false
         for (index, step) in answer.steps.enumerated() {
             // The hand moves with the voice: a click as its mark comes up, a key when the voice
             // says it, so nothing is closed under a mark that is still being talked about.
@@ -893,14 +897,20 @@ final class Pipeline {
                 Keyboard.type(text)
             } else {
                 let key = String(step.dropFirst(4)).lowercased()
-                if key.contains("space"), key.contains("cmd") || key.contains("command") || key.contains("⌘") { launcherOpen = true }
-                // Return runs whatever stands in a terminal: only after a yes to what was typed.
-                if ["return", "enter", "↩"].contains(where: key.contains), !typedWithYes, let place = Self.commandPlace(launcher: launcherOpen) {
+                let isReturn = ["return", "enter", "↩"].contains(where: key.contains)
+                // In a terminal or a launcher any key can run or paste something: only the ones
+                // that move and erase go without a yes, and one Return after text the user agreed to.
+                let harmless = ["esc", "escape", "left", "right", "up", "down", "←", "→", "↑", "↓", "backspace", "delete", "⌫", "tab", "⇥"].contains(key)
+                    || ((key.contains("cmd") || key.contains("command") || key.contains("⌘")) && (key.contains("space") || key.contains("tab")))
+                if !harmless, !(isReturn && typedWithYes), let place = Self.commandPlace(launcher: launcherOpen) {
                     var agreed = false
-                    if place != "password" { agreed = await Approvals.shared.ask("Return", why: "Нажать Return в \(place)", title: "Нажать Return?", yes: "Нажать") }
-                    log("return in \(place): the user \(agreed ? "allowed" : "declined")")
+                    if place != "password" { agreed = await Approvals.shared.ask(key, why: "Нажать это в \(place)", title: "Нажать клавишу?", yes: "Нажать") }
+                    log("key \(key) in \(place): the user \(agreed ? "allowed" : "declined")")
                     guard agreed else { stopDriving(by: "the user's no"); return }
                 }
+                typedWithYes = false
+                if key.contains("space"), key.contains("cmd") || key.contains("command") || key.contains("⌘") { launcherOpen = true }
+                if isReturn || key.hasPrefix("esc") { launcherOpen = false }
                 // A key changes the screen: what was marked before it is no longer there.
                 withAnimation(.easeOut(duration: 0.25)) { overlay.model.shapes = [] }
                 Keyboard.press(String(step.dropFirst(4)))

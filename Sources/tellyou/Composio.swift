@@ -81,6 +81,11 @@ final class Composio: @unchecked Sendable {
         "SEND", "CREATE", "DELETE", "UPDATE", "REMOVE", "ADD", "POST", "REPLY", "FORWARD", "TRASH", "MOVE", "MODIFY", "PATCH", "INSERT",
         "SHARE", "INVITE", "UPLOAD", "WRITE", "SET", "EDIT", "DRAFT", "ARCHIVE", "COMPLETE", "CLOSE", "MERGE", "CANCEL", "RENAME", "COPY",
         "ACCEPT", "DECLINE", "PUBLISH", "BATCH", "EXECUTE", "RUN", "MARK", "APPEND", "CLEAR", "REVOKE", "IMPORT", "SUBSCRIBE", "UNSUBSCRIBE",
+        "REPLACE", "RESET", "STOP", "START", "PAUSE", "PLAY", "RESUME", "TRANSFER", "PAY", "BUY", "ORDER", "ENABLE", "DISABLE", "APPROVE",
+        "REJECT", "ASSIGN", "RESTORE", "EMPTY", "PURGE", "DESTROY", "DROP", "TRUNCATE", "SUBMIT", "GRANT", "LEAVE", "JOIN", "FOLLOW",
+        "BLOCK", "PIN", "STAR", "LIKE", "REACT", "COMMENT", "SCHEDULE", "TRIGGER", "DEPLOY", "RELEASE", "CONVERT", "GENERATE", "PUT",
+        "SAVE", "STORE", "SYNC", "TOGGLE", "SKIP", "SEEK", "QUEUE", "UNDO", "RESOLVE", "REOPEN", "DUPLICATE", "CLONE", "FORK", "LOCK",
+        "UNLOCK", "SIGN", "DISMISS", "MUTE", "UNMUTE", "BAN", "KICK", "CALL", "DIAL", "PRINT", "REGISTER", "LOGOUT", "INSTALL",
     ]
 
     /// The calls in a tool use that change something in the user's apps, each as its name and
@@ -93,10 +98,14 @@ final class Composio: @unchecked Sendable {
             if calls.isEmpty { calls = [(slug, arguments)] }
         }
         return calls.compactMap { name, input in
-            let words = Set(name.uppercased().split(separator: "_").map(String.init))
-            if !words.isDisjoint(with: lookingWords), words.isDisjoint(with: changingWords) { return nil }
+            // Only looking when the verb says so, where a name carries its verb: right after the
+            // app's name or at the very end, and no word of the name is one that changes things.
+            let ordered = name.uppercased().split(separator: "_").map(String.init)
+            let verbs = [ordered.dropFirst().first, ordered.count > 2 ? ordered.last : nil].compactMap { $0 }
+            if verbs.contains(where: lookingWords.contains), Set(ordered).isDisjoint(with: changingWords) { return nil }
             let data = (try? JSONSerialization.data(withJSONObject: input, options: [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
-            return name + " " + String(String(decoding: data, as: UTF8.self).prefix(700))
+            // Shown whole: what the user agrees to is exactly what is sent.
+            return name + " " + String(decoding: data, as: UTF8.self)
         }
     }
 

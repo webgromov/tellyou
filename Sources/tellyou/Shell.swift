@@ -83,11 +83,21 @@ enum Shell {
     /// Whether a word, read as a path, leads to the user's hidden folders or Library, where
     /// keys, tokens and app data live, or, for a command that reads contents, to the whole home.
     private static func isPrivate(_ word: String, readsContents: Bool) -> Bool {
-        let path = URL(fileURLWithPath: expanded(word), relativeTo: URL(fileURLWithPath: home)).standardizedFileURL.resolvingSymlinksInPath().path
+        // One spelling for the path and for home: the disk does not tell cases apart, and the
+        // same files are also seen under the data volume.
+        func canonical(_ path: String) -> String {
+            let lowered = path.lowercased()
+            return lowered.hasPrefix("/system/volumes/data/") ? String(lowered.dropFirst("/system/volumes/data".count)) : lowered
+        }
+        let real = URL(fileURLWithPath: expanded(word), relativeTo: URL(fileURLWithPath: home)).standardizedFileURL.resolvingSymlinksInPath().path
+        var isFolder: ObjCBool = false
+        // A command that reads contents is given files, never a whole folder to go through.
+        if readsContents, FileManager.default.fileExists(atPath: real, isDirectory: &isFolder), isFolder.boolValue { return true }
+        let path = canonical(real), home = canonical(home)
         if path == home || home.hasPrefix(path == "/" ? "/" : path + "/") { return readsContents }
         guard path.hasPrefix(home + "/") else { return false }
         let inside = path.dropFirst(home.count + 1).split(separator: "/")
-        return inside.first == "Library" || inside.contains { $0.hasPrefix(".") }
+        return inside.first == "library" || inside.contains { $0.hasPrefix(".") }
     }
 
     static func risk(of command: String) -> Risk {
@@ -103,6 +113,8 @@ enum Shell {
             for word in flags {
                 // "--file=path" is checked as its path; a flag alone points nowhere.
                 let value = word.contains("=") ? String(word[word.index(after: word.firstIndex(of: "=")!)...]) : word
+                // A short flag with something stuck to it ("-f.zshrc") may be naming a file.
+                if value.hasPrefix("-"), !value.hasPrefix("--"), value.count > 2, value.contains(where: { "/~.".contains($0) }) { return .ask }
                 if value.hasPrefix("-") || value.isEmpty { continue }
                 if isPrivate(value, readsContents: !listers.contains(first)) { return .ask }
             }
@@ -125,9 +137,14 @@ enum Shell {
                 // A second file name is where it writes.
                 if named.filter({ Int($0) == nil }).count > 1 { return .ask }
             case "tree":
-                if flags.contains(where: { $0.hasPrefix("-o") }) { return .ask }
+                // "-o" writes a file and "-R" leaves files in every folder, also inside "-ao".
+                if flags.contains(where: { $0.hasPrefix("--o") || ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains(where: { "oR".contains($0) })) }) { return .ask }
             case "file":
-                if flags.contains(where: { $0.hasPrefix("-C") || $0.hasPrefix("--compile") }) { return .ask }
+                if flags.contains(where: { $0.hasPrefix("--compile") || $0.hasPrefix("--files-from") || ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains(where: { "Cf".contains($0) })) }) { return .ask }
+            case "grep", "egrep", "fgrep":
+                if flags.contains(where: { $0.hasPrefix("--file") || $0.hasPrefix("--recursive") || $0.hasPrefix("--directories") || ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains(where: { "frRd".contains($0) })) }) { return .ask }
+            case "diff":
+                if flags.contains(where: { $0.hasPrefix("--recursive") || $0.hasPrefix("--from-file") || $0.hasPrefix("--to-file") || ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("r")) }) { return .ask }
             case "date":
                 if !flags.allSatisfy({ $0.hasPrefix("+") || $0 == "-u" }) { return .ask }
             case "hostname":
