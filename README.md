@@ -17,6 +17,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/webgromov/tellyou/releases/latest/download/tellyou.dmg"><img src="https://img.shields.io/badge/Download%20for%20macOS-tellyou.dmg-a370ff?style=for-the-badge&logo=apple&logoColor=white" alt="Download tellyou for macOS"></a>
+</p>
+
+<p align="center">
   <img src="docs/panel-home.png" width="430" alt="The ask panel under the notch">
 </p>
 
@@ -64,7 +68,15 @@ With any model that can call tools it also:
 
 ## 🚀 Quick start
 
-You need macOS 14.2 or later and the Swift toolchain (Xcode or Command Line Tools).
+**Download.** Get [tellyou.dmg](https://github.com/webgromov/tellyou/releases/latest/download/tellyou.dmg), open it and drag tellyou to Applications. You need macOS 14.2 or later.
+
+<p align="center">
+  <img src="docs/installer.png" width="520" alt="The installer window: drag tellyou to Applications">
+</p>
+
+The build is not notarised by Apple yet, so the first launch is stopped by macOS: open **System Settings, Privacy & Security**, scroll down and press **Open Anyway**. After that it updates itself.
+
+**Or build it yourself.** With the Swift toolchain (Xcode or Command Line Tools):
 
 ```bash
 git clone https://github.com/webgromov/tellyou.git
