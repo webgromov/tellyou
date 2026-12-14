@@ -39,11 +39,6 @@ final class JobCenter: ObservableObject {
 
     /// Starts a job, or tells a job with that name what else to do.
     func hand(name: String, task: String) {
-        // A background job needs the web and the user's apps, and those are Claude's tools.
-        guard LLM.current.isClaude else {
-            log("job \(name) not started: background jobs need Claude")
-            return
-        }
         if let job = jobs.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
             job.runner?.cancel()
             job.messages.append(["role": "user", "content": task])
@@ -111,8 +106,7 @@ final class JobCenter: ObservableObject {
                         var results: [[String: Any]] = []
                         for block in content where block["type"] as? String == "tool_use" {
                             let name = block["name"] as? String ?? ""
-                            let result = await composio?.execute(name, block["input"] as? [String: Any] ?? [:])
-                                ?? (text: "No apps are connected.", failed: true)
+                            let result = await Tools.execute(name, block["input"] as? [String: Any] ?? [:], composio: composio)
                             log("job \(job.name): \(name) \(result.failed ? "failed" : "done"), \(result.text.count) characters")
                             results.append([
                                 "type": "tool_result", "tool_use_id": block["id"] as? String ?? "",
@@ -159,6 +153,12 @@ final class JobCenter: ObservableObject {
     }
 
     private func send(_ job: Job) async throws -> [String: Any] {
+        // Another model does the same job with the tools the app runs for it.
+        if !LLM.current.isClaude {
+            return try await LLM.current.reply(
+                system: Self.prompt + ClaudeClient.remembered, history: job.messages,
+                tools: await Tools.all(composio: composio, shell: false))
+        }
         let connections = Connections.all.filter(\.isOn)
         var tools: [[String: Any]] = [
             ["type": "web_search_20260318", "name": "web_search", "max_uses": 25],

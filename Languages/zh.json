@@ -130,7 +130,6 @@
  "Quick": "快",
  "Medium": "中",
  "Deep": "深",
- "With this model tellyou sees the screen, answers and puts marks. Web search, apps, the terminal and background jobs work only with Claude.": "使用此模型时，tellyou 能看屏幕、回答并做标记。网页搜索、应用、终端和后台任务仅在 Claude 下可用。",
  "Ollama is not answering. Install it from ollama.com, start it, then press List.": "Ollama 没有响应。请从 ollama.com 安装并启动，然后按「列表」。",
  "Download a model, for example gemma3": "下载一个模型，例如 gemma3",
  "Download": "下载",
@@ -230,5 +229,6 @@
  "Check now": "立即检查",
  "the download does not match the release": "下载的文件与发布版本不符",
  "the archive could not be opened": "无法打开归档",
- "the download is not a valid tellyou": "下载的文件不是有效的 tellyou"
+ "the download is not a valid tellyou": "下载的文件不是有效的 tellyou",
+ "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "网页搜索、应用、终端和后台任务适用于任何能调用工具的模型。不能调用工具的模型仍然可以看屏幕并回答。"
 }

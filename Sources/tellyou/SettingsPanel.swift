@@ -1279,7 +1279,7 @@ struct AnswersForm: View {
                     }
                 }
                 if !draft.isClaude {
-                    Text(t("With this model tellyou sees the screen, answers and puts marks. Web search, apps, the terminal and background jobs work only with Claude."))
+                    Text(t("Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers."))
                         .font(.system(size: 11)).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }

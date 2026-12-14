@@ -43,7 +43,13 @@ struct LLM: Equatable {
     }
 
     /// The one in use. Read on every request, so a change in the settings takes effect at once.
-    nonisolated(unsafe) static var current = load()
+    nonisolated(unsafe) static var current = test ?? load()
+
+    /// Test hook: TELLYOU_LLM="address|model" answers through that OpenAI-style address, the config file untouched.
+    private static var test: LLM? {
+        guard let parts = ProcessInfo.processInfo.environment["TELLYOU_LLM"]?.split(separator: "|"), parts.count == 2 else { return nil }
+        return LLM(provider: "custom", key: "", model: String(parts[1]), base: String(parts[0]))
+    }
 
     // MARK: - The config file
 
@@ -93,7 +99,7 @@ struct LLM: Equatable {
 
     // MARK: - Requests
 
-    private func request(_ path: String, timeout: TimeInterval) throws -> URLRequest {
+    func request(_ path: String, timeout: TimeInterval) throws -> URLRequest {
         guard let url = URL(string: root + path) else {
             throw NSError(domain: "tellyou", code: 20, userInfo: [NSLocalizedDescriptionKey: t("The model address is not set")])
         }

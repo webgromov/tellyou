@@ -130,7 +130,6 @@
  "Quick": "Rápida",
  "Medium": "Media",
  "Deep": "Profunda",
- "With this model tellyou sees the screen, answers and puts marks. Web search, apps, the terminal and background jobs work only with Claude.": "Con este modelo tellyou ve la pantalla, responde y pone marcas. La búsqueda web, las apps, el terminal y las tareas en segundo plano solo funcionan con Claude.",
  "Ollama is not answering. Install it from ollama.com, start it, then press List.": "Ollama no responde. Instálalo desde ollama.com, ábrelo y pulsa Lista.",
  "Download a model, for example gemma3": "Descarga un modelo, por ejemplo gemma3",
  "Download": "Descargar",
@@ -230,5 +229,6 @@
  "Check now": "Buscar ahora",
  "the download does not match the release": "la descarga no coincide con la versión publicada",
  "the archive could not be opened": "no se pudo abrir el archivo",
- "the download is not a valid tellyou": "la descarga no es un tellyou válido"
+ "the download is not a valid tellyou": "la descarga no es un tellyou válido",
+ "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "La búsqueda web, las apps, el terminal y las tareas en segundo plano funcionan con cualquier modelo que pueda llamar herramientas. Uno que no pueda sigue viendo la pantalla y respondiendo."
 }

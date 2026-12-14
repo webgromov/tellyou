@@ -491,7 +491,7 @@ struct ClaudeClient {
         let body: [String: Any]
         if !LLM.current.isClaude {
             // Another model, hosted or on this Mac: OpenAI-style chat, the picture and the words.
-            // It gets no tools: the web, the user's apps and the terminal are Claude's only.
+            // Its tools are run by the app itself: see Tools.
             messages.insert(["role": "system", "content": Self.systemPrompt + Self.remembered + Self.manner], at: 0)
             messages.append(["role": "user", "content": [
                 ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(image)"]],
@@ -556,6 +556,22 @@ struct ClaudeClient {
         request.timeoutInterval = 120
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try! JSONSerialization.data(withJSONObject: body)
+
+        if !LLM.current.isClaude {
+            let llm = LLM.current
+            let start = body["messages"] as? [[String: Any]] ?? []
+            return AsyncThrowingStream { continuation in
+                let task = Task { [composio] in
+                    do {
+                        try await llm.converse(start, composio: composio, say: { continuation.yield($0) }, onAction: { onAction($0) })
+                        continuation.finish()
+                    } catch {
+                        continuation.finish(throwing: error)
+                    }
+                }
+                continuation.onTermination = { _ in task.cancel() }
+            }
+        }
 
         return AsyncThrowingStream { continuation in
             /// Reads one streamed reply to the end.

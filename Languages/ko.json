@@ -130,7 +130,6 @@
  "Quick": "빠르게",
  "Medium": "중간",
  "Deep": "깊게",
- "With this model tellyou sees the screen, answers and puts marks. Web search, apps, the terminal and background jobs work only with Claude.": "이 모델로 tellyou는 화면을 보고, 답하고, 표시를 남겨요. 웹 검색, 앱, 터미널, 백그라운드 작업은 Claude에서만 돼요.",
  "Ollama is not answering. Install it from ollama.com, start it, then press List.": "Ollama가 응답하지 않아요. ollama.com에서 설치하고 실행한 다음 목록을 누르세요.",
  "Download a model, for example gemma3": "모델 다운로드, 예: gemma3",
  "Download": "다운로드",
@@ -230,5 +229,6 @@
  "Check now": "지금 확인",
  "the download does not match the release": "다운로드한 파일이 릴리스와 일치하지 않아요",
  "the archive could not be opened": "아카이브를 열지 못했어요",
- "the download is not a valid tellyou": "다운로드한 파일이 올바른 tellyou가 아니에요"
+ "the download is not a valid tellyou": "다운로드한 파일이 올바른 tellyou가 아니에요",
+ "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "웹 검색, 앱, 터미널, 백그라운드 작업은 도구를 호출할 수 있는 모델이라면 모두 사용할 수 있어요. 호출하지 못하는 모델도 화면을 보고 답할 수는 있어요."
 }

@@ -53,7 +53,7 @@ You choose every part of it: the model that answers, the service that hears you 
 | 📝 **Leaves notes** | Shortcuts and step lists land in a small card with a copy button |
 | 🧠 **Remembers** | What you ask it to keep goes to a plain file, `~/.config/tellyou/memory.md` |
 
-With Claude as the model it also:
+With any model that can call tools it also:
 
 | | |
 | --- | --- |
@@ -98,7 +98,7 @@ Everything is set behind the gear in the notch panel, in five sections: General,
 
 | Provider | Key | Notes |
 | --- | --- | --- |
-| Claude | [console.anthropic.com](https://console.anthropic.com) | The only one with web search, connected apps, terminal and background jobs |
+| Claude | [console.anthropic.com](https://console.anthropic.com) | The default. Its web search and MCP calls run on Anthropic's side |
 | OpenAI | [platform.openai.com](https://platform.openai.com) | |
 | Gemini | [aistudio.google.com](https://aistudio.google.com) | Through Google's OpenAI-compatible endpoint |
 | OpenRouter | [openrouter.ai](https://openrouter.ai) | One key for many models |
@@ -187,6 +187,7 @@ Translations live in [`Languages/`](Languages): one JSON file per language, keye
 - **To Composio and your MCP servers** - only when the model uses a connected app.
 - **Nowhere** - listening for the name is done by the on-device speech recogniser. A few seconds of audio go to your speech service only to confirm a name that sounded close.
 
+- **To DuckDuckGo and the pages it finds** - only with a model other than Claude, when it searches the web or opens a page: the app makes those requests itself.
 - **To GitHub** - a request for the latest release of this repository, a little after launch and four times a day, unless you turn automatic updates off. It carries nothing about you.
 
 Keys live in `~/.config/tellyou/config.json` with mode 600. There is no telemetry and no tellyou server.
@@ -238,6 +239,7 @@ hotkey or name -> speech to text + screenshot -> model (streamed) -> text to spe
 | [`Pipeline.swift`](Sources/tellyou/Pipeline.swift) | The loop: question, screenshot, answer, voice, marks, actions |
 | [`Claude.swift`](Sources/tellyou/Claude.swift) | The prompt, the Claude request with tools, the parser of the answer's tags |
 | [`Model.swift`](Sources/tellyou/Model.swift) | Model providers and the OpenAI-style request |
+| [`Tools.swift`](Sources/tellyou/Tools.swift) | Tools for models other than Claude: web search, page reading, MCP servers, the tool loop |
 | [`Speech.swift`](Sources/tellyou/Speech.swift) | Hearing and voice providers |
 | [`Wake.swift`](Sources/tellyou/Wake.swift) | The "tellyou" name listener and the open talk |
 | [`Overlay.swift`](Sources/tellyou/Overlay.swift) | The companion cursor and everything drawn on the screen |
@@ -246,7 +248,8 @@ hotkey or name -> speech to text + screenshot -> model (streamed) -> text to spe
 
 ## 🚧 Limitations
 
-- Models other than Claude get no tools: no web, no connected apps, no terminal, no background jobs.
+- Tools need a model that can call them. One that cannot (some small local models) still sees the screen and answers, without the web, apps or the terminal.
+- For models other than Claude the web search is a keyless one through DuckDuckGo's plain page. It is simpler than Claude's own and can break if that page changes.
 - The name "tellyou" is listened for by an English recogniser, whatever language you speak after it.
 - The on-device speech options are less accurate and less natural than a cloud service.
 - Built and tested on one machine, mostly in DaVinci Resolve. No automated tests, no signed releases: the build is signed ad hoc.
@@ -255,9 +258,8 @@ hotkey or name -> speech to text + screenshot -> model (streamed) -> text to spe
 
 ## 🗺 Roadmap
 
-- Tools for OpenAI-compatible models
 - Sign in with a provider account where the provider allows it
-- A signed build with updates
+- A signed and notarised build
 - More speech providers
 
 ## 🤝 Contributing

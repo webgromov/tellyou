@@ -130,7 +130,6 @@
  "Quick": "Çabuk",
  "Medium": "Orta",
  "Deep": "Derin",
- "With this model tellyou sees the screen, answers and puts marks. Web search, apps, the terminal and background jobs work only with Claude.": "Bu modelle tellyou ekranı görür, yanıt verir ve işaret koyar. Web araması, uygulamalar, terminal ve arka plan işleri yalnızca Claude ile çalışır.",
  "Ollama is not answering. Install it from ollama.com, start it, then press List.": "Ollama yanıt vermiyor. ollama.com'dan kur, başlat, sonra Liste'ye bas.",
  "Download a model, for example gemma3": "Bir model indir, örneğin gemma3",
  "Download": "İndir",
@@ -230,5 +229,6 @@
  "Check now": "Şimdi denetle",
  "the download does not match the release": "indirilen dosya yayımlanan sürümle eşleşmiyor",
  "the archive could not be opened": "arşiv açılamadı",
- "the download is not a valid tellyou": "indirilen dosya geçerli bir tellyou değil"
+ "the download is not a valid tellyou": "indirilen dosya geçerli bir tellyou değil",
+ "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Web araması, uygulamalar, terminal ve arka plan görevleri araç çağırabilen her modelle çalışır. Çağıramayan bir model yine de ekranı görür ve yanıt verir."
 }

@@ -130,7 +130,6 @@
  "Quick": "Vlot",
  "Medium": "Gemiddeld",
  "Deep": "Diep",
- "With this model tellyou sees the screen, answers and puts marks. Web search, apps, the terminal and background jobs work only with Claude.": "Met dit model ziet tellyou het scherm, antwoordt en zet markeringen. Zoeken op het web, apps, de terminal en achtergrondtaken werken alleen met Claude.",
  "Ollama is not answering. Install it from ollama.com, start it, then press List.": "Ollama reageert niet. Installeer het via ollama.com, start het en druk dan op Lijst.",
  "Download a model, for example gemma3": "Download een model, bijvoorbeeld gemma3",
  "Download": "Download",
@@ -230,5 +229,6 @@
  "Check now": "Zoek nu",
  "the download does not match the release": "de download komt niet overeen met de release",
  "the archive could not be opened": "het archief kon niet worden geopend",
- "the download is not a valid tellyou": "de download is geen geldige tellyou"
+ "the download is not a valid tellyou": "de download is geen geldige tellyou",
+ "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Zoeken op het web, apps, de terminal en achtergrondtaken werken met elk model dat tools kan aanroepen. Een model dat dat niet kan, ziet nog steeds het scherm en antwoordt."
 }
