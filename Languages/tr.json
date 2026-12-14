@@ -232,5 +232,6 @@
  "the download is not a valid tellyou": "indirilen dosya geçerli bir tellyou değil",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Web araması, uygulamalar, terminal ve arka plan görevleri araç çağırabilen her modelle çalışır. Çağıramayan bir model yine de ekranı görür ve yanıt verir.",
  "Open this page": "Bu sayfayı aç",
- "Open this address?": "Bu adres açılsın mı?"
+ "Open this address?": "Bu adres açılsın mı?",
+ "the download is not signed by the release key": "indirilen dosya sürüm anahtarıyla imzalanmamış"
 }

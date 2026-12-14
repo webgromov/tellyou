@@ -231,5 +231,6 @@
  "the download is not a valid tellyou": "the download is not a valid tellyou",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.",
  "Open this page": "Open this page",
- "Open this address?": "Open this address?"
+ "Open this address?": "Open this address?",
+ "the download is not signed by the release key": "the download is not signed by the release key"
 }

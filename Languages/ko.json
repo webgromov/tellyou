@@ -232,5 +232,6 @@
  "the download is not a valid tellyou": "다운로드한 파일이 올바른 tellyou가 아니에요",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "웹 검색, 앱, 터미널, 백그라운드 작업은 도구를 호출할 수 있는 모델이라면 모두 사용할 수 있어요. 호출하지 못하는 모델도 화면을 보고 답할 수는 있어요.",
  "Open this page": "이 페이지 열기",
- "Open this address?": "이 주소를 열까요?"
+ "Open this address?": "이 주소를 열까요?",
+ "the download is not signed by the release key": "다운로드한 파일이 릴리스 키로 서명되지 않았어요"
 }

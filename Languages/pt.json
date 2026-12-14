@@ -232,5 +232,6 @@
  "the download is not a valid tellyou": "o download não é um tellyou válido",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "A busca na web, os apps, o terminal e as tarefas em segundo plano funcionam com qualquer modelo que consiga chamar ferramentas. Um que não consiga ainda vê a tela e responde.",
  "Open this page": "Abrir esta página",
- "Open this address?": "Abrir este endereço?"
+ "Open this address?": "Abrir este endereço?",
+ "the download is not signed by the release key": "o download não está assinado com a chave da versão"
 }

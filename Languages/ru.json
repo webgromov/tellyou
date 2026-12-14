@@ -233,5 +233,6 @@
  "the download is not a valid tellyou": "загруженный файл не является настоящим tellyou",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Поиск в интернете, приложения, терминал и фоновые задачи работают с любой моделью, которая умеет вызывать инструменты. Если не умеет, она всё равно видит экран и отвечает.",
  "Open this page": "Открыть эту страницу",
- "Open this address?": "Открыть этот адрес?"
+ "Open this address?": "Открыть этот адрес?",
+ "the download is not signed by the release key": "загруженный файл не подписан ключом релиза"
 }

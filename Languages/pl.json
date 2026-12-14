@@ -232,5 +232,6 @@
  "the download is not a valid tellyou": "pobrany plik nie jest poprawnym tellyou",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Wyszukiwanie w sieci, aplikacje, terminal i zadania w tle działają z każdym modelem, który potrafi wywoływać narzędzia. Taki, który nie potrafi, nadal widzi ekran i odpowiada.",
  "Open this page": "Otworzyć tę stronę",
- "Open this address?": "Otworzyć ten adres?"
+ "Open this address?": "Otworzyć ten adres?",
+ "the download is not signed by the release key": "pobrany plik nie jest podpisany kluczem wydania"
 }

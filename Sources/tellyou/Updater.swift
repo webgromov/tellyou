@@ -15,7 +15,11 @@ final class Updater: ObservableObject {
     @Published var state = State.idle
     /// The assistant is in the middle of something: an update waits for it to finish.
     var isBusy: () -> Bool = { false }
-    private var found: (version: String, archive: URL, digest: String?)?
+    private var found: (version: String, archive: URL, digest: String?, signature: URL)?
+
+    /// The public half of the release key. Its private half never leaves the maintainer's Mac,
+    /// so a release that someone else put on GitHub is not taken.
+    private static let releaseKey = "YGcN8+HpM3XjyOp07PTlnXcxsbPOHFvz/syz2KKk5ho="
     private var timer: Timer?
 
     static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
@@ -70,11 +74,13 @@ final class Updater: ObservableObject {
             let assets = release["assets"] as? [[String: Any]] ?? []
             guard Self.isNewer(version, than: Self.current),
                   let asset = assets.first(where: { $0["name"] as? String == "tellyou.zip" }),
-                  let link = asset["browser_download_url"] as? String, let archive = URL(string: link) else {
+                  let link = asset["browser_download_url"] as? String, let archive = URL(string: link),
+                  let signed = assets.first(where: { $0["name"] as? String == "tellyou.zip.sig" })?["browser_download_url"] as? String,
+                  let signature = URL(string: signed) else {
                 state = .latest
                 return
             }
-            found = (version, archive, asset["digest"] as? String)
+            found = (version, archive, asset["digest"] as? String, signature)
             state = .available(version)
             log("update: \(version) is out, this is \(Self.current)")
         } catch {
@@ -87,7 +93,8 @@ final class Updater: ObservableObject {
         state = .installing(found.version)
         do {
             // The archive comes from GitHub over https and from nowhere else, unless a test feed is set.
-            guard isTestFeed || (found.archive.scheme == "https" && found.archive.host == "github.com") else {
+            let isFromGitHub = [found.archive, found.signature].allSatisfy { $0.scheme == "https" && $0.host == "github.com" }
+            guard isTestFeed || isFromGitHub else {
                 throw problem(t("the download is not a valid tellyou"))
             }
             let (file, _) = try await URLSession.shared.download(from: found.archive)
@@ -97,6 +104,13 @@ final class Updater: ObservableObject {
             let own = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
             guard let digest = found.digest, digest == "sha256:" + own else {
                 throw problem(t("the download does not match the release"))
+            }
+            // Signed by the release key, or it is not ours.
+            let (written, _) = try await URLSession.shared.data(from: found.signature)
+            guard let key = try? Curve25519.Signing.PublicKey(rawRepresentation: Data(base64Encoded: Self.releaseKey) ?? Data()),
+                  let signature = Data(base64Encoded: String(decoding: written, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)),
+                  key.isValidSignature(signature, for: data) else {
+                throw problem(t("the download is not signed by the release key"))
             }
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tellyou-update-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

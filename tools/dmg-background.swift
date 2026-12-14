@@ -1,5 +1,6 @@
 // Draws the installer window's background: swift tools/dmg-background.swift assets/dmg
-// The window is 660x400 points; the app icon sits at 180,190 and Applications at 480,190.
+// The window is 660x400 points; the app icon sits at 180,165 and Applications at 480,165.
+// Everything stays in the top 320 points: a Finder with its path bar on shows no more.
 import AppKit
 
 let folder = CommandLine.arguments[1]
@@ -14,34 +15,38 @@ for scale in [1, 2] {
     let space = CGColorSpaceCreateDeviceRGB()
     func color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(colorSpace: space, components: [r, g, b, a])! }
 
-    // A mid violet: Finder writes the icon names in black or in white depending on the
-    // system's appearance, and both have to read on it.
-    let fill = CGGradient(colorsSpace: space, colors: [color(0.47, 0.34, 0.86), color(0.36, 0.27, 0.74)] as CFArray, locations: [0, 1])!
-    context.drawLinearGradient(fill, start: CGPoint(x: 0, y: 400), end: CGPoint(x: 660, y: 0), options: [])
-    let glow = CGGradient(colorsSpace: space, colors: [color(0.72, 0.56, 1, 0.55), color(0.72, 0.56, 1, 0)] as CFArray, locations: [0, 1])!
-    context.drawRadialGradient(glow, startCenter: CGPoint(x: 330, y: 215), startRadius: 0, endCenter: CGPoint(x: 330, y: 215), endRadius: 330, options: [])
+    // Near black, with a breath of the brand's violet in the middle.
+    context.setFillColor(color(0.047, 0.047, 0.058))
+    context.fill(CGRect(x: 0, y: 0, width: 660, height: 400))
+    let glow = CGGradient(colorsSpace: space, colors: [color(0.64, 0.44, 1, 0.16), color(0.64, 0.44, 1, 0)] as CFArray, locations: [0, 1])!
+    context.drawRadialGradient(glow, startCenter: CGPoint(x: 330, y: 235), startRadius: 0, endCenter: CGPoint(x: 330, y: 235), endRadius: 300, options: [])
 
-    // The mark's waves, large and faint, in the corner.
-    context.setLineCap(.round)
-    for (radius, alpha) in [(90.0, 0.13), (150.0, 0.09), (210.0, 0.06)] {
-        context.setStrokeColor(color(1, 1, 1, alpha))
-        context.setLineWidth(14)
-        context.addArc(center: CGPoint(x: 690, y: 430), radius: radius, startAngle: .pi * 1.03, endAngle: .pi * 1.47, clockwise: false)
-        context.strokePath()
+    // Finder writes the icon names in black: each gets a light plate to stand on.
+    context.setFillColor(color(1, 1, 1, 0.9))
+    for x in [180.0, 480.0] {
+        context.addPath(CGPath(roundedRect: CGRect(x: x - 62, y: 400 - 249 - 12, width: 124, height: 24), cornerWidth: 12, cornerHeight: 12, transform: nil))
     }
+    context.fillPath()
 
     // The arrow from the app to the folder.
-    context.setStrokeColor(color(1, 1, 1, 0.92))
-    context.setLineWidth(7)
+    context.setLineCap(.round)
     context.setLineJoin(.round)
-    context.move(to: CGPoint(x: 282, y: 212)); context.addLine(to: CGPoint(x: 376, y: 212))
-    context.move(to: CGPoint(x: 356, y: 232)); context.addLine(to: CGPoint(x: 378, y: 212)); context.addLine(to: CGPoint(x: 356, y: 192))
+    context.setStrokeColor(color(1, 1, 1, 0.55))
+    context.setLineWidth(3)
+    context.move(to: CGPoint(x: 290, y: 237)); context.addLine(to: CGPoint(x: 368, y: 237))
+    context.move(to: CGPoint(x: 356, y: 249)); context.addLine(to: CGPoint(x: 369, y: 237)); context.addLine(to: CGPoint(x: 356, y: 225))
     context.strokePath()
 
     let words = NSAttributedString(string: "Drag tellyou to Applications", attributes: [
-        .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor(white: 1, alpha: 0.92),
+        .font: NSFont.systemFont(ofSize: 13, weight: .regular), .foregroundColor: NSColor(white: 1, alpha: 0.55),
     ])
-    words.draw(at: NSPoint(x: (660 - words.size().width) / 2, y: 52))
+    words.draw(at: NSPoint(x: (660 - words.size().width) / 2, y: 356))
+
+    // Who made it and where it lives.
+    let credits = NSAttributedString(string: "Alex Gromov  ·  gromov.live  ·  github.com/webgromov/tellyou", attributes: [
+        .font: NSFont.systemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor(white: 1, alpha: 0.38),
+    ])
+    credits.draw(at: NSPoint(x: (660 - credits.size().width) / 2, y: 88))
 
     NSGraphicsContext.current = nil
     let name = scale == 1 ? "background.png" : "background@2x.png"

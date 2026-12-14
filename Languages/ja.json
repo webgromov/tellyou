@@ -232,5 +232,6 @@
  "the download is not a valid tellyou": "ダウンロードしたファイルは正しいtellyouではありません",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "ウェブ検索、アプリ、ターミナル、バックグラウンドの作業は、ツールを呼び出せるモデルならどれでも使えます。呼び出せないモデルでも、画面を見て答えることはできます。",
  "Open this page": "このページを開く",
- "Open this address?": "このアドレスを開きますか?"
+ "Open this address?": "このアドレスを開きますか?",
+ "the download is not signed by the release key": "ダウンロードしたファイルはリリース鍵で署名されていません"
 }

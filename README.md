@@ -182,7 +182,7 @@ tellyou follows the [releases](https://github.com/webgromov/tellyou/releases) of
 - **Get updates automatically** (Settings, General; on by default) - it looks for a new release a little after launch and four times a day, downloads it, checks it against the checksum GitHub publishes, puts it in place and starts again. It waits for a quiet moment: never in the middle of an answer, a talk or a background job.
 - **Check now** - the same by hand. With the switch off nothing is installed until you press **Install**.
 
-An update is only taken if it is the same app, a higher version and intact. The builds are not signed with an Apple Developer ID yet, so see [Limitations](#-limitations).
+An update is only taken if it is signed with the project's release key, is the same app, a higher version and intact. The key's private half is not on GitHub, so a release that someone else uploads is refused. The builds are not signed with an Apple Developer ID yet, so see [Limitations](#-limitations).
 
 ## 🌍 Languages
 

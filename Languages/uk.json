@@ -232,5 +232,6 @@
  "the download is not a valid tellyou": "завантажений файл не є справжнім tellyou",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Пошук в інтернеті, застосунки, термінал і фонові завдання працюють з будь-якою моделлю, яка вміє викликати інструменти. Якщо не вміє, вона все одно бачить екран і відповідає.",
  "Open this page": "Відкрити цю сторінку",
- "Open this address?": "Відкрити цю адресу?"
+ "Open this address?": "Відкрити цю адресу?",
+ "the download is not signed by the release key": "завантажений файл не підписаний ключем релізу"
 }

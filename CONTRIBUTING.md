@@ -33,7 +33,11 @@ For maintainers. The in-app updater takes the file `tellyou.zip` from the latest
 ./release.sh 1.2.0
 ```
 
-It sets the version, builds the app, packs `build/tellyou.zip` and prints the two commands that publish it. To try an update before it is public, serve a release description yourself and start the app with `TELLYOU_UPDATE_FEED` pointing at it.
+It sets the version, builds the app, packs the installer `build/tellyou.dmg` and the update `build/tellyou.zip` with its signature, and prints the two commands that publish them.
+
+It needs two things on the maintainer's Mac: `dmgbuild` (`pip3 install dmgbuild`) for the installer window, and the release key in `~/.config/tellyou/release-key`, made once with `swift tools/sign.swift keygen`. The app carries the public half in `Updater.swift` and takes no update that is not signed with it. Keep a copy of the key somewhere safe: without it no installed copy will accept a new version.
+
+The installer's background is drawn by `swift tools/dmg-background.swift assets/dmg`. To try an update before it is public, serve a release description yourself and start the app with `TELLYOU_UPDATE_FEED` pointing at it.
 
 ## License
 

@@ -232,5 +232,6 @@
  "the download is not a valid tellyou": "de download is geen geldige tellyou",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "Zoeken op het web, apps, de terminal en achtergrondtaken werken met elk model dat tools kan aanroepen. Een model dat dat niet kan, ziet nog steeds het scherm en antwoordt.",
  "Open this page": "Deze pagina openen",
- "Open this address?": "Dit adres openen?"
+ "Open this address?": "Dit adres openen?",
+ "the download is not signed by the release key": "de download is niet ondertekend met de releasesleutel"
 }

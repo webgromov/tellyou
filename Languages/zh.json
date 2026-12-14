@@ -232,5 +232,6 @@
  "the download is not a valid tellyou": "下载的文件不是有效的 tellyou",
  "Web search, apps, the terminal and background jobs work with any model that can call tools. One that cannot still sees the screen and answers.": "网页搜索、应用、终端和后台任务适用于任何能调用工具的模型。不能调用工具的模型仍然可以看屏幕并回答。",
  "Open this page": "打开此页面",
- "Open this address?": "打开此地址？"
+ "Open this address?": "打开此地址？",
+ "the download is not signed by the release key": "下载的文件没有用发布密钥签名"
 }
