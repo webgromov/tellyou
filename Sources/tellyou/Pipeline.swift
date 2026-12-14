@@ -104,8 +104,27 @@ final class Pipeline {
 
     /// Listens for "tellyou, …" all the time, or stops.
     func listenForName(_ isOn: Bool) {
+        wantsName = isOn
+        lastUsed = Date()
         if isOn { wake.start() } else { wake.stop() }
+        napTimer?.invalidate()
+        // Not used for 15 minutes: the microphone goes off until the hotkey is pressed.
+        napTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.wantsName, self.wake.isRunning else { return }
+                if self.overlay.model.phase != .idle || self.isDriving || self.isHearingName || self.wake.isTalkOpen {
+                    self.lastUsed = Date()
+                } else if Date().timeIntervalSince(self.lastUsed) > 15 * 60 {
+                    log("wake: not used for 15 minutes, the microphone is off until the hotkey")
+                    self.wake.stop()
+                }
+            }
+        }
     }
+
+    private var wantsName = false
+    private var lastUsed = Date()
+    private var napTimer: Timer?
 
     /// The name was said. It interrupts whatever the companion is doing, like the hotkey.
     private func nameHeard() -> Bool {
@@ -207,6 +226,12 @@ final class Pipeline {
 
     func hotkeyReleased() {
         let recording = wake.isRunning ? wake.stopRecording() : recorder.stop()
+        lastUsed = Date()
+        // The hotkey wakes the name listener that went off after the idle time.
+        if wantsName, !wake.isRunning {
+            log("wake: back on by the hotkey")
+            wake.start()
+        }
         trailTimer?.invalidate()
         let trail = overlay.model.trail
         overlay.model.audioLevel = 0
