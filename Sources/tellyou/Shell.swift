@@ -56,7 +56,8 @@ enum Shell {
         "ls", "find", "tree", "stat", "du", "df", "mdfind", "realpath", "readlink", "basename", "dirname", "which", "whereis",
         "type", "echo", "printf", "test", "pwd",
     ]
-    private static let gitReaders: Set<String> = ["status", "log", "branch", "remote", "tag", "ls-files", "rev-parse", "describe", "shortlog"]
+    /// Not "remote": an address there can carry a token.
+    private static let gitReaders: Set<String> = ["status", "log", "branch", "tag", "ls-files", "rev-parse", "describe", "shortlog"]
     private static let folders = ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin", "/usr/local/bin"]
     /// What a command run without a shell may be written with: no quotes, variables, globs,
     /// brackets or redirections, so the words checked are exactly the words run.
@@ -117,6 +118,9 @@ enum Shell {
                 if value.hasPrefix("-"), !value.hasPrefix("--"), value.count > 2, value.contains(where: { "/~.".contains($0) }) { return .ask }
                 if value.hasPrefix("-") || value.isEmpty { continue }
                 if isPrivate(value, readsContents: !listers.contains(first)) { return .ask }
+                // A file that by its name holds a key or a password is not read without a yes.
+                if !listers.contains(first),
+                   value.firstMatch(of: #/(?i)secret|credential|passw|token|keystore|keychain|\.(pem|key|p12|pfx|kdbx|jks|ovpn)$|id_(rsa|ed25519|ecdsa)/#) != nil { return .ask }
             }
             let named = flags.filter { !$0.hasPrefix("-") }
             // Long options can be shortened ("--rec" is "--recursive"), so for the commands
@@ -136,7 +140,7 @@ enum Shell {
                 guard let verb = flags.first, gitReaders.contains(verb) else { return .ask }
                 let rest = flags.dropFirst()
                 if rest.contains(where: { word in ["--output", "--exec", "--upload-pack", "--ext-diff", "--textconv", "-p", "-u", "--patch", "-L", "-o", "-c"].contains { word.hasPrefix($0) } }) { return .ask }
-                if ["branch", "remote", "tag"].contains(verb), !rest.allSatisfy({ ["-v", "-vv", "-a", "-r", "-l", "--list", "--all", "--show-current"].contains($0) }) { return .ask }
+                if ["branch", "tag"].contains(verb), !rest.allSatisfy({ ["-v", "-vv", "-a", "-r", "-l", "--list", "--all", "--show-current"].contains($0) }) { return .ask }
             case "find":
                 if flags.contains(where: { word in ["-delete", "-exec", "-ok", "-fprint", "-fls"].contains { word.hasPrefix($0) } }) { return .ask }
             case "sort":
@@ -156,6 +160,9 @@ enum Shell {
                 if flags.contains(where: { $0.hasPrefix("--file") || $0.hasPrefix("--recursive") || $0.hasPrefix("--directories") || ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains(where: { "frRd".contains($0) })) }) { return .ask }
             case "diff":
                 if flags.contains(where: { $0.hasPrefix("--recursive") || $0.hasPrefix("--from-file") || $0.hasPrefix("--to-file") || ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("r")) }) { return .ask }
+            case "ps":
+                // "e" and "E" print every process's environment, and keys are kept there.
+                if flags.contains(where: { $0.contains("e") || $0.contains("E") }) { return .ask }
             case "date":
                 if !flags.allSatisfy({ $0.hasPrefix("+") || $0 == "-u" }) { return .ask }
             case "hostname":

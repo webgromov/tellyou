@@ -49,6 +49,7 @@ enum Memory {
         guard !all.contains("- \(line)") else { return }
         all.append("- \(line)")
         try? all.suffix(30).joined(separator: "\n").appending("\n").write(to: fileURL, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
         log("remembered: \(line)")
     }
 
@@ -65,8 +66,17 @@ enum Memory {
     }
 }
 
-private let logURL = FileManager.default.homeDirectoryForCurrentUser
-    .appendingPathComponent("Library/Logs/tellyou.log")
+/// The log holds the user's questions, the answers and the commands that were run: it is
+/// theirs alone to read, like the memory file. Set once a launch, also on files made earlier.
+private let logURL: URL = {
+    let home = FileManager.default.homeDirectoryForCurrentUser
+    let url = home.appendingPathComponent("Library/Logs/tellyou.log")
+    if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
+    for path in [url.path, home.appendingPathComponent(".config/tellyou/memory.md").path] {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+    }
+    return url
+}()
 
 func log(_ message: String) {
     let line = "\(Date().formatted(date: .omitted, time: .standard)) \(message)\n"
